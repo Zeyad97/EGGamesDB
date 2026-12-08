@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { slugify } from "@/lib/utils";
 import { headers } from "next/headers";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -132,7 +133,8 @@ export default async function GamePage({ params }: GamePageProps) {
     ]);
     reviews = (reviewRows ?? []) as GameReview[];
     relatedGames = (relatedRows ?? []) as Partial<Game>[];
-    studioSlug = (studioRow as { slug: string } | null)?.slug ?? null;
+    // No registered studio: approved games still have a studio page built from the developer name.
+    studioSlug = (studioRow as { slug: string } | null)?.slug ?? (game.status === "approved" ? slugify(game.developer_name) || null : null);
   } catch {
     // Reviews/related are non-critical: render the game without them.
   }

@@ -246,7 +246,9 @@
     "preview_edit": "Edit game",
     "badge_google_play": "Get it on",
     "badge_app_store": "Download on the",
-    "platform_mobile": "Mobile"
+    "platform_mobile": "Mobile",
+    "mute": "Mute trailer",
+    "unmute": "Unmute trailer"
   },
   "demo": {
     "notice": "Demo catalog: sample listings are shown while the database is empty. Real approved games replace them automatically.",

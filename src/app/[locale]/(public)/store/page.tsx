@@ -9,6 +9,7 @@ import { DEMO_GAMES } from "@/lib/demo-games";
 import type { Game } from "@/types";
 import { buildAlternates, jsonLd, siteSchemas } from "@/lib/site";
 import { orderByNewestApproved, pickFeatured } from "@/lib/featured";
+import { studioSlugFor } from "@/lib/studios";
 
 interface HomeProps {
   params: Promise<{ locale: string }>;
@@ -86,6 +87,7 @@ export default async function HomePage({ params }: HomeProps) {
   // The newest approved game features above the fold (top rated only for the demo catalog).
   const feature = spotlightGame ?? topRatedGames[0] ?? null;
   const shelfGames = topRatedGames.filter((game) => game.id !== feature?.id);
+  const featureStudioSlug = feature && !usingDemo ? await studioSlugFor(feature.developer_name) : null;
 
 
   return (
@@ -95,7 +97,7 @@ export default async function HomePage({ params }: HomeProps) {
       ))}
       <h1 className="store-container pt-2 text-base font-semibold text-eg-heading">{t("hero_title")}</h1>
       {feature ? (
-        <HeroSection game={feature} locale={locale} />
+        <HeroSection game={feature} locale={locale} studioSlug={featureStudioSlug} />
       ) : (
         <section className="border-b border-eg-border bg-eg-darker py-8">
           <div className="store-container">

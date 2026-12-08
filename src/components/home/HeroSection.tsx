@@ -3,18 +3,21 @@
 import { useCallback, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, ExternalLink, Gamepad2, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Gamepad2, Pause, Play, PlayCircle, Volume2, VolumeX } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { GamePrice, GameRating } from "@/components/games/GamePrice";
 import { EgyptFlag } from "@/components/layout/Brand";
+import { FeatureVideo, isPlayableVideo } from "@/components/games/FeatureVideo";
 import { cn } from "@/lib/utils";
 import { useAutoAdvance, usePrefersReducedMotion } from "@/lib/hooks/useCarousel";
-import type { Game } from "@/types";
+import type { Game, Video } from "@/types";
 
 interface HeroSectionProps {
   game: Game;
   locale: string;
+  /** Studio page of the developer, the same page the game page links to. */
+  studioSlug?: string | null;
 }
 
 interface HeroSlide {
@@ -22,7 +25,12 @@ interface HeroSlide {
   src: string;
   thumbnail: string;
   label: string;
+  /** Set for trailer slides, which play before the screenshots. */
+  video?: Video;
 }
+
+/** Trailers shown in the feature, like Steam: at most two, before the screenshots. */
+const MAX_VIDEOS = 2;
 
 const controlClasses =
   "flex h-10 w-10 items-center justify-center rounded-sm border border-white/15 bg-black/65 text-white/80 transition-colors hover:border-eg-gold/70 hover:text-eg-gold sm:h-8 sm:w-8";
@@ -32,7 +40,7 @@ const controlClasses =
  * carousel on the start side and its store facts on the end side. No marketing
  * copy.
  */
-export function HeroSection({ game, locale }: HeroSectionProps) {
+export function HeroSection({ game, locale, studioSlug }: HeroSectionProps) {
   const t = useTranslations("home");
   const tc = useTranslations("common");
   const tg = useTranslations("games");
@@ -42,6 +50,7 @@ export function HeroSection({ game, locale }: HeroSectionProps) {
   const [playIntent, setPlayIntent] = useState<boolean | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const playing = playIntent ?? !prefersReducedMotion;
+  const [muted, setMuted] = useState(true);
 
   const title = locale === "ar" && game.title_ar ? game.title_ar : game.title;
   const description =
@@ -60,7 +69,15 @@ export function HeroSection({ game, locale }: HeroSectionProps) {
   const fallbackSlide: HeroSlide | null = cover
     ? { key: "cover", src: cover, thumbnail: cover, label: tg("cover_label", { title }) }
     : null;
-  const gallery = slides.length ? slides : fallbackSlide ? [fallbackSlide] : [];
+  const videoSlides: HeroSlide[] = (game.videos ?? [])
+    .filter(isPlayableVideo)
+    .slice(0, MAX_VIDEOS)
+    .map((video, index) => {
+      const thumbnail = video.thumbnail || (video.youtube_id ? `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg` : cover || "");
+      return { key: `video-${video.id ?? index}`, src: thumbnail, thumbnail, label: video.name || tg("videos"), video };
+    });
+  const images = slides.length ? slides : fallbackSlide ? [fallbackSlide] : [];
+  const gallery = [...videoSlides, ...images];
 
   const total = gallery.length;
   const current = total ? Math.min(activeShot, total - 1) : 0;
@@ -75,15 +92,16 @@ export function HeroSection({ game, locale }: HeroSectionProps) {
     [total]
   );
 
+  // Trailers advance when they end; only screenshots use the timer.
   useAutoAdvance({
-    enabled: playing && !interacting,
+    enabled: playing && !interacting && !active?.video,
     total,
     advance: showNext,
     resetKey: current,
   });
 
-  const developer = game.profiles?.display_name || game.developer_name;
-  const developerHref = game.profiles?.username ? `/developers/${game.profiles.username}` : null;
+  const developer = game.developer_name || game.profiles?.display_name;
+  const developerHref = studioSlug ? `/developers/studio/${studioSlug}` : null;
 
   return (
     <section className="border-b border-eg-border bg-eg-darker py-5" aria-labelledby="storefront-feature">
@@ -116,19 +134,35 @@ export function HeroSection({ game, locale }: HeroSectionProps) {
                   aria-label={tg("slide_label", { index: current + 1, total })}
                   className="absolute inset-0"
                 >
-                  <Image
-                    src={active.src}
-                    alt=""
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 700px"
-                    preload={current === 0}
-                    className="object-cover"
-                  />
+                  {active.video ? (
+                    <FeatureVideo key={active.key} video={active.video} title={active.label} playing={playing} muted={muted} onEnded={showNext} />
+                  ) : (
+                    <Image
+                      src={active.src}
+                      alt=""
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 700px"
+                      preload={current === 0}
+                      className="object-cover"
+                    />
+                  )}
                 </div>
               ) : (
                 <span className="flex h-full items-center justify-center text-eg-muted">
                   <Gamepad2 size={26} aria-hidden="true" />
                 </span>
+              )}
+
+              {active?.video && (
+                <button
+                  type="button"
+                  onClick={() => setMuted(!muted)}
+                  aria-label={muted ? tg("unmute") : tg("mute")}
+                  aria-pressed={!muted}
+                  className={cn(controlClasses, "absolute bottom-2", total > 1 ? "start-14 sm:start-12" : "start-2")}
+                >
+                  {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                </button>
               )}
 
               {total > 1 && (
@@ -184,13 +218,20 @@ export function HeroSection({ game, locale }: HeroSectionProps) {
                           : "border-eg-border opacity-60 hover:opacity-100"
                       )}
                     >
-                      <Image
-                        src={slide.thumbnail}
-                        alt=""
-                        fill
-                        sizes="112px"
-                        className="object-cover"
-                      />
+                      {slide.thumbnail && (
+                        <Image
+                          src={slide.thumbnail}
+                          alt=""
+                          fill
+                          sizes="112px"
+                          className="object-cover"
+                        />
+                      )}
+                      {slide.video && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                          <PlayCircle size={20} className="text-white" aria-hidden="true" />
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}

@@ -179,3 +179,27 @@ export async function getStudioBySlug(slug: string): Promise<StudioEntry | undef
   const normalized = slug.toLowerCase();
   return (await getStudioCatalog()).studios.find((studio) => studio.slug === normalized);
 }
+
+/**
+ * The studio page a game's developer name leads to: the registered studio
+ * with that name (case-insensitive), or else the page built from the
+ * developer name of approved games. Null when neither exists.
+ */
+export async function studioSlugFor(developerName: string | null | undefined, { approved = true }: { approved?: boolean } = {}): Promise<string | null> {
+  const name = developerName?.trim();
+  if (!name) return null;
+  try {
+    const { data } = await createPublicClient()
+      .from("studios")
+      .select("slug")
+      .ilike("name", name.replace(/[\\%_]/g, (char) => `\\${char}`))
+      .limit(1)
+      .maybeSingle();
+    const slug = (data as { slug: string } | null)?.slug;
+    if (slug) return slug;
+  } catch {
+    // Fall through to the game-derived page.
+  }
+  // Game-derived studio pages exist only for developers with approved games.
+  return approved ? slugify(name) || null : null;
+}
