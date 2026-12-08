@@ -251,7 +251,10 @@ export function LandingExperience({ locale, latest, previews, usingDemo }: Landi
         </div>
 
         {previews.length > 0 ? (
-          <div className="relative overflow-hidden pb-12 sm:pb-16">
+          // The track is always laid out left to right: in an RTL container the
+          // wide strip would hang off the right edge and slide out of view.
+          // Arabic only reverses the direction of travel (reelMotion).
+          <div className="relative overflow-hidden pb-12 sm:pb-16" dir="ltr">
             <motion.div
               className="flex w-max gap-4 px-6 sm:gap-5 sm:px-10 lg:px-16"
               dir="ltr"
