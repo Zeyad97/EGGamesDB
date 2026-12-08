@@ -70,6 +70,8 @@ export function LandingExperience({ locale, latest, previews, usingDemo }: Landi
 
   return (
     <div className="overflow-hidden bg-eg-darker">
+      {/* The page's main heading names the site; the featured game below is a sub-heading. */}
+      <h1 className="sr-only">{t("metadata_title")}</h1>
       <section
         className="relative isolate flex min-h-[100svh] overflow-hidden bg-eg-darker"
         aria-labelledby="landing-title"
@@ -151,12 +153,12 @@ export function LandingExperience({ locale, latest, previews, usingDemo }: Landi
               {usingDemo && <p className="text-[10px] text-eg-text-sub sm:text-[11px]">{t("demo_label")}</p>}
             </div>
 
-            <h1
+            <h2
               id="landing-title"
               className="landing-hero-enter landing-hero-enter--2 mt-4 max-w-[13ch] text-[clamp(3.25rem,13vw,9.5rem)] font-semibold leading-[0.88] tracking-[-0.065em] text-eg-heading"
             >
               {title}
-            </h1>
+            </h2>
 
             <p className="landing-hero-enter landing-hero-enter--3 mt-6 max-w-md text-base leading-7 text-eg-text sm:text-lg sm:leading-8">
               {t("persuasive_line")}

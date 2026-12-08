@@ -37,6 +37,7 @@ function localized(game: Game, locale: string) {
  */
 export function GameCard({ game, locale = "en", variant = "default", className }: GameCardProps) {
   const ts = useTranslations("developer.status");
+  const tg = useTranslations("games");
   const { title, description } = localized(game, locale);
   const image = game.header_image || game.capsule_image;
 
@@ -190,7 +191,7 @@ export function GameCard({ game, locale = "en", variant = "default", className }
         {/* Studio and profile pages list every store, so itch.io and mobile games are labelled. */}
         {(game.platform === "itch" || game.platform === "mobile") && (
           <span className="absolute end-2 top-2">
-            <Badge variant="outline" className="bg-black/70 text-white">{game.platform === "itch" ? "itch.io" : locale === "ar" ? "موبايل" : "Mobile"}</Badge>
+            <Badge variant="outline" className="bg-black/70 text-white">{game.platform === "itch" ? "itch.io" : tg("platform_mobile")}</Badge>
           </span>
         )}
       </div>

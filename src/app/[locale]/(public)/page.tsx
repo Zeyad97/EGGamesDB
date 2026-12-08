@@ -4,7 +4,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import { DEMO_GAMES } from "@/lib/demo-games";
 import { LandingExperience, type LandingGame } from "@/components/home/LandingExperience";
 import type { Game } from "@/types";
-import { buildAlternates } from "@/lib/site";
+import { buildAlternates, jsonLd, siteSchemas } from "@/lib/site";
 import { orderByNewestApproved } from "@/lib/featured";
 
 export const dynamic = "force-dynamic";
@@ -78,5 +78,12 @@ export default async function LandingPage({ params }: LandingPageProps) {
     return { ...card, media: card.media.slice(0, 1) };
   });
 
-  return <LandingExperience locale={locale} latest={latest} previews={previews} usingDemo={usingDemo} />;
+  return (
+    <>
+      {siteSchemas(locale).map((schema) => (
+        <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
+      ))}
+      <LandingExperience locale={locale} latest={latest} previews={previews} usingDemo={usingDemo} />
+    </>
+  );
 }
