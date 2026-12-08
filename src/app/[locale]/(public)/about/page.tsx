@@ -51,7 +51,8 @@ async function getContributors(): Promise<Contributor[]> {
   try {
     const response = await fetch(CONTRIBUTORS_URL, {
       headers: { Accept: "application/vnd.github+json" },
-      next: { revalidate: 43200 },
+      // Refreshed hourly, so a newly merged contributor shows up the same day.
+      next: { revalidate: 3600 },
       signal: controller.signal,
     });
     if (!response.ok) return [founderFallback];

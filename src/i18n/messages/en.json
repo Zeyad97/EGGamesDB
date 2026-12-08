@@ -866,7 +866,9 @@
     "link_linkedin": "LinkedIn",
     "jump_label": "Jump to",
     "mobile_title": "Mobile developers",
-    "mobile_hint": "Developers publishing their games on Google Play and the App Store."
+    "mobile_hint": "Developers publishing their games on Google Play and the App Store.",
+    "group_empty": "No developers here yet.",
+    "group_empty_cta": "Add the first game"
   },
   "about": {
     "meta_title": "About",

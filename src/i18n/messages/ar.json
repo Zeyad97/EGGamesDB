@@ -866,7 +866,9 @@
     "link_linkedin": "لينكدإن",
     "jump_label": "انتقل إلى",
     "mobile_title": "مطورو الموبايل",
-    "mobile_hint": "مطورون ينشرون ألعابهم على Google Play و App Store."
+    "mobile_hint": "مطورون ينشرون ألعابهم على Google Play و App Store.",
+    "group_empty": "لا يوجد مطورون هنا بعد.",
+    "group_empty_cta": "أضف أول لعبة"
   },
   "about": {
     "meta_title": "عن المنصة",

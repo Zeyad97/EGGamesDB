@@ -63,7 +63,9 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
     const studios = catalog.studios.filter((studio) => groupOf(studio.games) === platform);
     const people = contributors.filter((contributor) => groupOf(contributor.games) === platform);
     return { platform, id: `${platform}-developers`, title: t(`${platform}_title`), hint: t(`${platform}_hint`), studios, people, count: studios.length + people.length };
-  }).filter((group) => group.count > 0);
+  });
+  // Every catalog keeps its section (and jump link) even while it has no developers yet.
+  const hasDevelopers = groups.some((group) => group.count > 0);
 
   const capsuleRow = (games: Game[]) => games.length > 0 && <div className="mt-3 grid grid-cols-3 gap-1.5">{games.slice(0, 3).map((game) => {
     const image = game.capsule_image || game.header_image;
@@ -109,16 +111,18 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
       <div><h2 id={`${id}-title`} className="store-title">{title}</h2><p className="mt-0.5 text-[11px] text-eg-muted">{hint}</p></div>
       <span className="shrink-0 text-[11px] text-eg-muted">{t("developers_count", { count })}</span>
     </div>
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{studios.map(studioCard)}{people.map(contributorCard)}</ul>
+    {count > 0
+      ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{studios.map(studioCard)}{people.map(contributorCard)}</ul>
+      : <p className="border border-dashed border-eg-border bg-eg-card px-4 py-6 text-center text-xs text-eg-muted">{t("group_empty")}{" "}<Link href={`/submit?platform=${id.replace("-developers", "")}`} className="text-eg-gold hover:underline">{t("group_empty_cta")}</Link></p>}
   </section>;
 
   return <div className="pb-4"><div className="store-container pt-5">
     <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[11px] text-eg-muted"><Link href="/" className="transition-colors hover:text-eg-blue">EGGameDB</Link><span aria-hidden="true">/</span><span className="text-eg-text-sub">{t("title")}</span></nav>
     <div className="mb-5 border-b border-eg-border pb-3"><h1 className="text-xl font-semibold text-eg-heading">{t("title")}</h1><p className="mt-1 text-xs text-eg-muted">{t("subtitle")}</p></div>
-    {groups.length ? <>
-      {groups.length > 1 && <nav aria-label={t("jump_label")} className="mb-5 flex flex-wrap gap-2">
+    {hasDevelopers ? <>
+      <nav aria-label={t("jump_label")} className="mb-5 flex flex-wrap gap-2">
         {groups.map((group) => <a key={group.id} href={`#${group.id}`} className="inline-flex h-8 items-center gap-2 rounded-sm border border-eg-border bg-eg-card px-3 text-xs text-eg-text transition-colors hover:border-eg-border-strong hover:text-eg-heading">{group.title}<span className="text-eg-muted">{group.count}</span></a>)}
-      </nav>}
+      </nav>
       {groups.map((group, index) => <Fragment key={group.id}>
         {index > 0 && <hr className="my-8 border-eg-border" />}
         {section(group.id, group.title, group.hint, group.count, group.studios, group.people)}
