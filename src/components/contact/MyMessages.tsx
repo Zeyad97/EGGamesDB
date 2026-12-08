@@ -33,7 +33,17 @@ export function MyMessages({ userId, refreshKey }: { userId: string; refreshKey:
       .limit(20)
       .then(({ data, error }) => {
         // Before migration 024 the embed fails; the list then shows as empty.
-        if (!cancelled) setMessages(error ? [] : (data as ContactMessage[]));
+        if (cancelled) return;
+        const rows = error ? [] : (data as ContactMessage[]);
+        setMessages(rows);
+        // Arriving from the reply notice: the section only exists once loaded.
+        if (window.location.hash === "#my-messages") {
+          requestAnimationFrame(() => document.getElementById("my-messages")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
+        // Reading the thread here clears the "new reply" notice (migration 026).
+        if (rows.some((m) => (m.contact_replies ?? []).some((r) => r.from_admin && !r.seen_at))) {
+          void fetch("/api/contact/seen", { method: "POST" }).then(() => window.dispatchEvent(new Event("eg:replies-seen")));
+        }
       });
     return () => { cancelled = true; };
   }, [userId, refreshKey]);

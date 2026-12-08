@@ -1059,7 +1059,11 @@
     "reply_placeholder": "اكتب ردك...",
     "reply_send": "رد",
     "reply_sent": "تم إرسال الرد.",
-    "reply_failed": "تعذر إرسال الرد. حاول مرة أخرى."
+    "reply_failed": "تعذر إرسال الرد. حاول مرة أخرى.",
+    "notice_title": "{count, plural, one {رد فريق EGGameDB على رسالتك} other {أرسل لك فريق EGGameDB # ردود}}",
+    "notice_subject": "بخصوص: {subject}",
+    "notice_cta": "اقرأ الرد",
+    "notice_close": "إغلاق"
   },
   "privacy": {
     "meta_title": "سياسة الخصوصية",

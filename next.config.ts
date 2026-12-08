@@ -6,6 +6,10 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    // Images load from their own hosts (see src/lib/image-loader.ts), not through
+    // Vercel's optimizer, whose plan quota ran out (new images got 402 errors).
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
     // 90 is used by the screenshot gallery, where store art often has text on it.
     qualities: [75, 90],
     remotePatterns: [

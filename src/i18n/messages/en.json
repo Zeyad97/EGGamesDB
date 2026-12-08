@@ -1059,7 +1059,11 @@
     "reply_placeholder": "Write a reply...",
     "reply_send": "Reply",
     "reply_sent": "Reply sent.",
-    "reply_failed": "The reply could not be sent. Try again."
+    "reply_failed": "The reply could not be sent. Try again.",
+    "notice_title": "{count, plural, one {The EGGameDB team replied to your message} other {The EGGameDB team sent you # replies}}",
+    "notice_subject": "About: {subject}",
+    "notice_cta": "Read the reply",
+    "notice_close": "Close"
   },
   "privacy": {
     "meta_title": "Privacy Policy",

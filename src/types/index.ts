@@ -158,6 +158,8 @@ export interface ContactReply {
   author_id: string | null;
   from_admin: boolean;
   body: string;
+  /** When the sender saw this admin reply (migration 026). */
+  seen_at?: string | null;
   created_at: string;
 }
 

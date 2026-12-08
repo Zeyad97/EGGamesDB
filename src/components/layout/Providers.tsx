@@ -8,6 +8,7 @@ import { AuthRedirectHandler } from "@/components/auth/AuthRedirectHandler";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { SetupBanner } from "@/components/layout/SetupBanner";
+import { ReplyNotice } from "@/components/contact/ReplyNotice";
 import { usePathname } from "@/i18n/navigation";
 import type { AbstractIntlMessages } from "next-intl";
 
@@ -28,6 +29,7 @@ function AppShell({ children, locale }: Pick<ProvidersProps, "children" | "local
       <Navbar locale={locale} />
       <main className="store-shell min-h-screen">{children}</main>
       {!isLanding && <Footer />}
+      <ReplyNotice />
       <Toaster
         position="bottom-right"
         toastOptions={{
