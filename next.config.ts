@@ -6,6 +6,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    // 90 is used by the screenshot gallery, where store art often has text on it.
+    qualities: [75, 90],
     remotePatterns: [
       { protocol: "https", hostname: "cdn.akamai.steamstatic.com" },
       { protocol: "https", hostname: "steamcdn-a.akamaihd.net" },
@@ -17,6 +19,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "media.rawg.io" },
       { protocol: "https", hostname: "res.cloudinary.com" },
       { protocol: "https", hostname: "img.itch.zone" },
+      { protocol: "https", hostname: "play-lh.googleusercontent.com" },
+      { protocol: "https", hostname: "*.mzstatic.com" },
 
       { protocol: "https", hostname: "i.ytimg.com" },
       { protocol: "https", hostname: "img.youtube.com" },

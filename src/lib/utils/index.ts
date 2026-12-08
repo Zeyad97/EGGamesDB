@@ -72,6 +72,108 @@ export function normalizeItchUrl(input: string): string | null {
   }
 }
 
+function parseUrl(input: string): URL | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Android package name, e.g. com.studio.game (at least two dot-separated parts). */
+const ANDROID_PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+
+/**
+ * Normalizes a Google Play game page to
+ * https://play.google.com/store/apps/details?id=<package>, or null.
+ * Accepts a bare package name too. Language and country params are dropped.
+ * The same form is enforced by migration 022.
+ */
+export function normalizeGooglePlayUrl(input: string): string | null {
+  const trimmed = input.trim();
+  if (ANDROID_PACKAGE.test(trimmed) && trimmed.length <= 200) {
+    return `https://play.google.com/store/apps/details?id=${trimmed}`;
+  }
+  const url = parseUrl(trimmed);
+  if (!url || url.hostname.toLowerCase() !== "play.google.com") return null;
+  if (url.pathname.replace(/\/+$/, "") !== "/store/apps/details") return null;
+  const id = url.searchParams.get("id");
+  if (!id || id.length > 200 || !ANDROID_PACKAGE.test(id)) return null;
+  return `https://play.google.com/store/apps/details?id=${id}`;
+}
+
+/**
+ * Normalizes an App Store app page to https://apps.apple.com/app/id<digits>, or
+ * null. Country and app-name segments are dropped, e.g.
+ * https://apps.apple.com/eg/app/some-game/id123 -> https://apps.apple.com/app/id123.
+ * The same form is enforced by migration 022.
+ */
+export function normalizeAppStoreUrl(input: string): string | null {
+  const url = parseUrl(input);
+  if (!url) return null;
+  const host = url.hostname.toLowerCase();
+  if (host !== "apps.apple.com" && host !== "itunes.apple.com") return null;
+  const match = url.pathname.match(/^\/(?:[a-z]{2}\/)?app\/(?:[^/]+\/)?id(\d{1,15})\/?$/i);
+  return match ? `https://apps.apple.com/app/id${match[1]}` : null;
+}
+
+/** The numeric App Store id from a normalized or raw App Store URL. */
+export function appStoreId(input: string): string | null {
+  return normalizeAppStoreUrl(input)?.match(/id(\d+)$/)?.[1] ?? null;
+}
+
+/**
+ * A safe page to return to after signing in: an internal path like
+ * "/submit?platform=mobile", without the locale prefix. Anything else (full
+ * URLs, "//host", backslashes) returns null, so the login page cannot be used
+ * as an open redirect.
+ */
+export function safeNextPath(value: string | null | undefined): string | null {
+  if (!value || value.length > 500) return null;
+  if (!value.startsWith("/") || value.startsWith("//") || /[\\\s]/.test(value)) return null;
+  if (/^\/(login|register)(\/|\?|$)/.test(value)) return null;
+  return value;
+}
+
+/** True when the text has at least one HTML tag, e.g. a Steam or itch.io description. */
+export function containsHtml(value: string): boolean {
+  return /<\/?[a-z][a-z0-9]*\b[^>]*>/i.test(value);
+}
+
+/**
+ * Plain text (as typed in the form or imported from a mobile store) to
+ * description HTML: blank lines split paragraphs, single newlines become <br>.
+ * Game pages render descriptions as HTML, where raw newlines would collapse.
+ */
+export function plainTextToHtml(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+    .map((paragraph) => `<p>${paragraph.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+/**
+ * The reverse of plainTextToHtml, for editing: description HTML made only of
+ * <p> and <br> goes back to plain text. Returns null for richer HTML (Steam
+ * lists, images, headings), which the form keeps as HTML.
+ */
+export function simpleHtmlToText(html: string): string | null {
+  const tags = html.match(/<[^>]+>/g) ?? [];
+  if (!tags.every((tag) => /^<\/?(p|br)\s*\/?>$/i.test(tag))) return null;
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>\s*<p>/gi, "\n\n")
+    .replace(/<\/?p>/gi, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
 export function extractYoutubeId(url: string): string | null {
   const match = url.match(
     /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/

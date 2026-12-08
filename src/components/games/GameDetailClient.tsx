@@ -5,7 +5,10 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import {
   Calendar,
+  Clock,
   ExternalLink,
+  PenLine,
+  XCircle,
   Eye,
   Globe,
   Share2,
@@ -22,6 +25,7 @@ import { GameCard } from "@/components/games/GameCard";
 import { ReportGameDialog } from "@/components/games/ReportGameDialog";
 import { DemoNotice } from "@/components/games/DemoNotice";
 import { GamePrice, GameRating } from "@/components/games/GamePrice";
+import { StoreBadge } from "@/components/games/StoreBadge";
 import { GameScreenshots } from "@/components/games/GameScreenshots";
 import { GameVideos } from "@/components/games/GameVideos";
 import { WishlistButton } from "@/components/games/WishlistButton";
@@ -45,6 +49,7 @@ interface GameDetailClientProps {
 export function GameDetailClient({ game, reviews, relatedGames, locale, studioSlug }: GameDetailClientProps) {
   const t = useTranslations("games");
   const th = useTranslations("home");
+  const ts = useTranslations("developer.status");
   const { profile } = useAuthStore();
   const [activeTab, setActiveTab] = useState<"about" | "requirements" | "reviews">("about");
 
@@ -62,10 +67,17 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
   const developerName = game.developer_name || game.profiles?.display_name || "";
   const developerHref = studioSlug ? `/developers/studio/${studioSlug}` : null;
   const isItch = game.platform === "itch";
-  // Steam and itch.io have separate catalogs; links go back to the game's own one.
-  const catalogPath = isItch ? "/itch" : "/games";
+  const isMobile = game.platform === "mobile";
+  // Steam, itch.io and mobile have separate catalogs; links go back to the game's own one.
+  const catalogPath = isMobile ? "/mobile" : isItch ? "/itch" : "/games";
   // Demo listings are static: no view/review/report database writes for them.
   const demo = isDemoGame(game);
+  // A game that is not approved yet is shown only to its owner and admins, as
+  // a preview: no wishlist, ratings, reports or claims until it is live.
+  const preview = !demo && game.status !== "approved";
+  const readOnly = demo || preview;
+  const isOwner = Boolean(profile && game.developer_id === profile.id);
+  const editHref = isOwner ? `/submit?edit=${encodeURIComponent(game.slug)}` : `/admin/games/${game.id}/edit`;
 
   const genreLabel = (genre: string) => {
     const key = `genre_${genre.toLowerCase()}`;
@@ -79,8 +91,9 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
 
   const tabs = [
     { key: "about" as const, label: t("about") },
-    { key: "requirements" as const, label: t("requirements_tab") },
-    { key: "reviews" as const, label: t("reviews_count", { count: reviews.length }) },
+    // Mobile games have no PC system requirements.
+    ...(isMobile ? [] : [{ key: "requirements" as const, label: t("requirements_tab") }]),
+    ...(preview ? [] : [{ key: "reviews" as const, label: t("reviews_count", { count: reviews.length }) }]),
   ];
 
   return (
@@ -92,7 +105,7 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
           </Link>
           <span aria-hidden="true">/</span>
           <Link href={catalogPath} className="transition-colors hover:text-eg-blue">
-            {isItch ? t("itch_title") : t("all_games")}
+            {isMobile ? t("mobile_title") : isItch ? t("itch_title") : t("all_games")}
           </Link>
           {game.genres?.[0] && (
             <>
@@ -109,9 +122,27 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
 
         <h1 className="text-xl font-semibold text-eg-heading sm:text-2xl">{title}</h1>
         {demo && <DemoNotice className="mt-2" />}
-        {game.status !== "approved" && (
-          <div className="mt-2">
-            <Badge variant={game.status === "pending" ? "blue" : "red"}>{game.status}</Badge>
+        {preview && (
+          <div
+            role="status"
+            className={`mt-3 flex flex-wrap items-start gap-3 border px-3 py-2.5 text-xs ${game.status === "rejected" ? "border-eg-red/50 bg-eg-red/10" : "border-eg-gold/40 bg-eg-gold/10"}`}
+          >
+            {game.status === "rejected" ? <XCircle size={16} className="mt-0.5 shrink-0 text-eg-red" aria-hidden="true" /> : <Clock size={16} className="mt-0.5 shrink-0 text-eg-gold" aria-hidden="true" />}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-eg-heading">{ts(game.status)} · {t("preview_title")}</p>
+              <p className="mt-0.5 text-eg-text-sub">{t(`preview_${game.status}`)}</p>
+              {game.status === "rejected" && game.rejection_reason && (
+                <p className="mt-1.5 border-s-2 border-eg-red ps-2 text-red-300">
+                  <span className="font-semibold">{t("preview_reason")}:</span> {game.rejection_reason}
+                </p>
+              )}
+            </div>
+            <Link href={editHref} className="shrink-0">
+              <Button variant="secondary" size="sm" className="gap-1.5">
+                <PenLine size={13} aria-hidden="true" />
+                {t("preview_edit")}
+              </Button>
+            </Link>
           </div>
         )}
 
@@ -130,12 +161,13 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
           <aside aria-label={t("about")}>
             <div className="border border-eg-border bg-eg-card p-3">
               {capsule && (
-                <div className="relative mb-3 aspect-[460/215] overflow-hidden bg-eg-surface">
-                  <Image src={capsule} alt="" fill sizes="320px" className="object-cover" />
+                <div className={`relative mb-3 overflow-hidden bg-eg-surface ${isMobile ? "aspect-video" : "aspect-[460/215]"}`}>
+                  {/* Store art for mobile games is 16:9; Steam's 460x215 crop would cut its text off. */}
+                  <Image src={capsule} alt="" fill sizes="(max-width: 1024px) 100vw, 320px" className="object-cover" />
                 </div>
               )}
 
-              <p className="text-[13px] leading-6 text-eg-text-sub">{shortDescription}</p>
+              <p dir="auto" className="text-[13px] leading-6 text-eg-text-sub">{shortDescription}</p>
 
               <div className="mt-3 border-t border-eg-border pt-3">
                 {reviewPct !== null ? (
@@ -191,7 +223,11 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
             </a>
           )}
 
-          {!isItch && game.steam_url && (
+          {/* A mobile game shows a badge for each store it is on (one or both). */}
+          {isMobile && game.google_play_url && <StoreBadge store="google_play" href={game.google_play_url} />}
+          {isMobile && game.app_store_url && <StoreBadge store="app_store" href={game.app_store_url} />}
+
+          {!isItch && !isMobile && game.steam_url && (
             <a href={game.steam_url} target="_blank" rel="noopener noreferrer">
               <Button variant="success" className="gap-1.5">
                 <ShoppingCart size={15} aria-hidden="true" />
@@ -201,18 +237,21 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
             </a>
           )}
 
-          {!demo && <WishlistButton gameId={game.id} />}
+          {!readOnly && <WishlistButton gameId={game.id} />}
 
           <div className="ms-auto flex items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={copyLink} className="gap-1.5">
-              <Share2 size={13} aria-hidden="true" />
-              {t("share")}
-            </Button>
-            {!demo && <ReportGameDialog gameId={game.id} profile={profile} isDemo={demo} />}
+            {/* Nothing to share yet: a preview link only opens for the owner and admins. */}
+            {!preview && (
+              <Button type="button" variant="secondary" size="sm" onClick={copyLink} className="gap-1.5">
+                <Share2 size={13} aria-hidden="true" />
+                {t("share")}
+              </Button>
+            )}
+            {!readOnly && <ReportGameDialog gameId={game.id} profile={profile} isDemo={demo} />}
           </div>
         </div>
 
-        {!demo && (!profile || game.developer_id !== profile.id) && (
+        {!readOnly && (!profile || game.developer_id !== profile.id) && (
           <p className="mt-3 text-xs text-eg-muted">
             {t("claim_prompt")}{" "}
             <Link href={`/claim?game=${encodeURIComponent(game.slug)}`} className="text-eg-gold hover:underline">
@@ -253,9 +292,9 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
               className="pt-4"
             >
               {activeTab === "about" && (
-                <div className="prose-game" dangerouslySetInnerHTML={{ __html: sanitizeGameDescription(longDescription) }} />
+                <div dir="auto" className="prose-game" dangerouslySetInnerHTML={{ __html: sanitizeGameDescription(longDescription) }} />
               )}
-              {activeTab === "requirements" && (
+              {activeTab === "requirements" && !isMobile && (
                 <SystemRequirements
                   windows={game.windows_requirements}
                   mac={game.mac_requirements}

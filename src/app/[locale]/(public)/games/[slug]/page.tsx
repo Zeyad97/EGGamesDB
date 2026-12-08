@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { GameDetailClient } from "@/components/games/GameDetailClient";
@@ -42,7 +42,8 @@ export async function generateMetadata({ params }: GamePageProps) {
   }
 
   const demo = findDemoGame(slug);
-  if (!demo) return {};
+  // Not public: a 404, or an owner/admin preview of a game under review. Never index it.
+  if (!demo) return { robots: { index: false, follow: false } };
   const title = locale === "ar" && demo.title_ar ? demo.title_ar : demo.title;
   const description = locale === "ar" && demo.short_description_ar ? demo.short_description_ar : demo.short_description;
   const image = demo.header_image ? [{ url: demo.header_image, alt: title }] : [];
@@ -73,6 +74,15 @@ export default async function GamePage({ params }: GamePageProps) {
     game = (data as Game | null) ?? null;
   } catch {
     game = null;
+  }
+
+  if (!game) {
+    // Not approved: the owner and admins see a preview (RLS returns the row
+    // only to them, through their session). Everyone else gets the 404 below.
+    const preview = await ownerPreview(slug);
+    if (preview) {
+      return <GameDetailClient game={preview} reviews={[]} relatedGames={[]} locale={locale} />;
+    }
   }
 
   if (!game) {
@@ -156,6 +166,14 @@ export default async function GamePage({ params }: GamePageProps) {
   const localizedName = locale === "ar" && game.title_ar ? game.title_ar : game.title;
   const localizedDescription = locale === "ar" && game.short_description_ar ? game.short_description_ar : game.short_description;
   const gameUrl = `${SITE_URL}/${locale}/games/${game.slug}`;
+  const mobile = game.platform === "mobile";
+  // Store pages the game is listed on, for schema.org offers and sameAs.
+  const storeLinks = [game.steam_url, game.itch_url, game.google_play_url, game.app_store_url].filter((link): link is string => Boolean(link));
+  const catalog = game.platform === "mobile"
+    ? { name: locale === "ar" ? "ألعاب الموبايل" : "Mobile Games", path: "mobile" }
+    : game.platform === "itch"
+      ? { name: locale === "ar" ? "ألعاب itch.io" : "itch.io Games", path: "itch" }
+      : { name: locale === "ar" ? "الألعاب" : "Games", path: "games" };
   const videoGameSchema = {
     "@context": "https://schema.org",
     "@type": "VideoGame",
@@ -165,23 +183,25 @@ export default async function GamePage({ params }: GamePageProps) {
     ...(game.header_image ? { image: game.header_image } : {}),
     url: gameUrl,
     ...(game.genres?.length ? { genre: game.genres } : {}),
-    gamePlatform: "PC",
-    operatingSystem: [game.windows_requirements && "Windows", game.mac_requirements && "macOS", game.linux_requirements && "Linux"].filter(Boolean).join(", ") || "Windows",
+    gamePlatform: mobile ? "Mobile" : "PC",
+    operatingSystem: mobile
+      ? [game.google_play_url && "Android", game.app_store_url && "iOS"].filter(Boolean).join(", ")
+      : [game.windows_requirements && "Windows", game.mac_requirements && "macOS", game.linux_requirements && "Linux"].filter(Boolean).join(", ") || "Windows",
     ...(game.release_date ? { datePublished: game.release_date } : {}),
     author: { "@type": "Organization", name: game.developer_name },
     ...(game.publisher ? { publisher: { "@type": "Organization", name: game.publisher } } : {}),
     countryOfOrigin: { "@type": "Country", name: "Egypt" },
     inLanguage: locale === "ar" ? ["ar", "en"] : ["en", "ar"],
-    ...(game.is_free || game.price_usd !== null ? { offers: { "@type": "Offer", price: game.is_free ? 0 : game.price_usd, priceCurrency: "USD", availability: "https://schema.org/InStock", url: game.steam_url || game.itch_url || gameUrl } } : {}),
+    ...(game.is_free || game.price_usd !== null ? { offers: { "@type": "Offer", price: game.is_free ? 0 : game.price_usd, priceCurrency: "USD", availability: "https://schema.org/InStock", url: storeLinks[0] ?? gameUrl } } : {}),
     ...(game.rating_count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: game.average_rating, ratingCount: game.rating_count, bestRating: 10, worstRating: 1 } } : {}),
-    ...(game.steam_url || game.itch_url ? { sameAs: game.steam_url || game.itch_url } : {}),
+    ...(storeLinks.length ? { sameAs: storeLinks.length === 1 ? storeLinks[0] : storeLinks } : {}),
   };
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "EGGameDB", item: `${SITE_URL}/${locale}` },
-      { "@type": "ListItem", position: 2, name: game.platform === "itch" ? (locale === "ar" ? "ألعاب itch.io" : "itch.io Games") : locale === "ar" ? "الألعاب" : "Games", item: `${SITE_URL}/${locale}/${game.platform === "itch" ? "itch" : "games"}` },
+      { "@type": "ListItem", position: 2, name: catalog.name, item: `${SITE_URL}/${locale}/${catalog.path}` },
       { "@type": "ListItem", position: 3, name: localizedName, item: gameUrl },
     ],
   };
@@ -193,4 +213,22 @@ export default async function GamePage({ params }: GamePageProps) {
       <GameDetailClient game={game as Game} reviews={reviews ?? []} relatedGames={relatedGames} locale={locale} studioSlug={studioSlug} />
     </>
   );
+}
+
+/** The signed-in owner's (or an admin's) game that is not approved yet, or null. */
+async function ownerPreview(slug: string): Promise<Game | null> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    const { data } = await supabase
+      .from("games")
+      .select("*")
+      .eq("slug", slug)
+      .neq("status", "approved")
+      .maybeSingle();
+    return (data as Game | null) ?? null;
+  } catch {
+    return null;
+  }
 }
