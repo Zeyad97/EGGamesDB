@@ -40,19 +40,23 @@ export default async function SubmitPage({ params, searchParams }: SubmitPagePro
     ? await supabase.from("games").select("*").eq("slug", editSlug).eq("developer_id", user.id).maybeSingle()
     : { data: null };
   const editGame = editRow as Game | null;
+  // A live game is edited as a proposal for the admins (migration 025). The form
+  // opens on the proposal still waiting, if any, so the owner keeps working on it.
+  const { data: pendingEdit } = editGame?.status === "approved"
+    ? await supabase.from("game_edits").select("changes").eq("game_id", editGame.id).eq("status", "pending").maybeSingle()
+    : { data: null };
+  const formGame = editGame && pendingEdit?.changes ? { ...editGame, ...(pendingEdit.changes as Partial<Game>) } : editGame;
 
-  if (canSubmit && editSlug && (!editGame || editGame.status === "approved")) {
-    // Not the account's game, or already live: live games are changed by the
-    // admins (the API refuses owner edits of approved games).
+  if (canSubmit && editSlug && !editGame) {
+    // Not the account's game.
     return (
       <div className="min-h-screen">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
           <section className="border border-eg-border bg-eg-card p-6">
-            <h1 className="text-2xl font-black text-eg-heading">{t(editGame ? "edit_live_title" : "edit_missing_title")}</h1>
-            <p className="mt-2 text-eg-text-sub">{t(editGame ? "edit_live_desc" : "edit_missing_desc")}</p>
+            <h1 className="text-2xl font-black text-eg-heading">{t("edit_missing_title")}</h1>
+            <p className="mt-2 text-eg-text-sub">{t("edit_missing_desc")}</p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link href="/dashboard" className="inline-flex rounded bg-eg-gold px-4 py-2 font-semibold text-black">{t("back_to_dashboard")}</Link>
-              {editGame && <Link href="/contact" className="inline-flex rounded border border-eg-border px-4 py-2 font-semibold text-eg-text">{t("contact_admins")}</Link>}
             </div>
           </section>
         </div>
@@ -63,7 +67,13 @@ export default async function SubmitPage({ params, searchParams }: SubmitPagePro
     <div className="min-h-screen">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         {canSubmit && editGame ? (
-          <GameSubmissionForm locale={locale} gameId={editGame.id} defaultPlatform={editGame.platform ?? "steam"} initialData={formDataFromGame(editGame)} />
+          <GameSubmissionForm
+            locale={locale}
+            gameId={editGame.id}
+            defaultPlatform={formGame?.platform ?? "steam"}
+            initialData={formDataFromGame(formGame ?? editGame)}
+            liveEdit={editGame.status === "approved" ? { pending: !!pendingEdit } : undefined}
+          />
         ) : canSubmit ? <GameSubmissionForm locale={locale} defaultDeveloperName={ownStudio?.name ?? undefined} defaultPlatform={defaultPlatform} /> : (
           <section className="border border-eg-border bg-eg-card p-6">
             <h1 className="text-2xl font-black text-eg-heading">{t("developer_only")}</h1>

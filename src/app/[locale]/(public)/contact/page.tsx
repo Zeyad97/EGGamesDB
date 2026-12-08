@@ -9,6 +9,7 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/store/auth";
 import { createClient } from "@/lib/supabase/client";
+import { MyMessages } from "@/components/contact/MyMessages";
 
 const channels = [
   {
@@ -28,6 +29,7 @@ export default function ContactPage() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [sentCount, setSentCount] = useState(0);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,6 +58,7 @@ export default function ContactPage() {
     toast.success(t("success_toast"));
     setSubject("");
     setMessage("");
+    setSentCount((count) => count + 1);
   };
 
   return (
@@ -155,6 +158,8 @@ export default function ContactPage() {
             </Button>
           </form>
         </div>
+
+        {profile && <MyMessages userId={profile.id} refreshKey={sentCount} />}
       </div>
     </div>
   );

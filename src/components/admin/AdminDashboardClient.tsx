@@ -15,6 +15,7 @@ import { formatDate } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/hooks/useCarousel";
 import { StudiosAdminPanel } from "@/components/admin/StudiosAdminPanel";
 import { ClaimsAdminPanel, type AdminClaimRow } from "@/components/admin/ClaimsAdminPanel";
+import { GameEditsAdminPanel, type AdminGameEditRow } from "@/components/admin/GameEditsAdminPanel";
 import { AllGamesAdminPanel, type AdminGameRow } from "@/components/admin/AllGamesAdminPanel";
 import type { StudioRow } from "@/lib/validators/studio";
 import {
@@ -34,9 +35,10 @@ import {
   Mail,
   MessageSquare,
   Trash2,
+  PenLine,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import type { AdminStats, ContactMessage, Game, GameReview, Profile, Report } from "@/types";
+import type { AdminStats, ContactMessage, ContactReply, Game, GameReview, Profile, Report } from "@/types";
 
 interface AdminDashboardClientProps {
   allGames: AdminGameRow[];
@@ -58,9 +60,11 @@ interface AdminDashboardClientProps {
   studioSuggestions: string[];
   claims: AdminClaimRow[];
   claimsTableMissing: boolean;
+  gameEdits: AdminGameEditRow[];
+  gameEditsTableMissing: boolean;
 }
 
-type AdminTab = "overview" | "games" | "reports" | "users" | "messages" | "reviews" | "studios" | "claims";
+type AdminTab = "overview" | "games" | "reports" | "users" | "messages" | "reviews" | "studios" | "claims" | "edits";
 
 const statCards = (stats: AdminStats, t: (key: string) => string) => [
   { icon: Gamepad2, label: t("total_games"), value: stats.total_games },
@@ -91,6 +95,8 @@ export function AdminDashboardClient({
   studioSuggestions,
   claims,
   claimsTableMissing,
+  gameEdits,
+  gameEditsTableMissing,
 }: AdminDashboardClientProps) {
   const t = useTranslations("admin");
   const tr = useTranslations("reports");
@@ -103,6 +109,8 @@ export function AdminDashboardClient({
   const [games, setGames] = useState(pendingGames);
   const [spotlightGame, setSpotlightGame] = useState<Game | null>(initialSpotlight);
   const [messages, setMessages] = useState(initialMessages);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
   const [reviews, setReviews] = useState(initialReviews);
   const [reports, setReports] = useState(initialReports);
   const [reportDialog, setReportDialog] = useState<{ report: Report; status: "resolved" | "dismissed" } | null>(null);
@@ -137,6 +145,24 @@ export function AdminDashboardClient({
     if (error) { toast.error(error.message); return; }
     setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, status: status as ContactMessage["status"] } : m)));
     toast.success(t("toast_message_updated"));
+  };
+
+  const handleReply = async (msgId: string) => {
+    setProcessing(`reply-${msgId}`);
+    const response = await fetch(`/api/admin/messages/${msgId}/reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: replyText }),
+    }).catch(() => null);
+    setProcessing(null);
+    const result = response?.ok ? await response.json() as { reply: ContactReply; emailed: boolean } : null;
+    if (!result) { toast.error(t("reply_failed")); return; }
+    setMessages((prev) => prev.map((m) => (m.id === msgId
+      ? { ...m, status: "resolved", contact_replies: [...(m.contact_replies ?? []), result.reply] }
+      : m)));
+    setReplyingTo(null);
+    setReplyText("");
+    toast.success(result.emailed ? t("reply_sent") : t("reply_saved_no_email"));
   };
 
   const handleDeleteMessage = async (msgId: string) => {
@@ -270,6 +296,7 @@ export function AdminDashboardClient({
     { key: "messages" as const, icon: Mail, label: t("tabs.messages", { count: messages.length }) },
     { key: "users" as const, icon: Users, label: t("tabs.users") },
     { key: "studios" as const, icon: Building2, label: t("tabs.studios", { count: studiosTableMissing ? 0 : initialStudios.length }) },
+    { key: "edits" as const, icon: PenLine, label: t("tabs.edits", { count: gameEdits.length }) },
     { key: "claims" as const, icon: BadgeCheck, label: t("tabs.claims", { count: claims.filter((claim) => claim.status === "pending").length }) },
   ];
 
@@ -485,6 +512,7 @@ export function AdminDashboardClient({
             </section>
           )}
 
+          {activeTab === "edits" && <GameEditsAdminPanel initialEdits={gameEdits} tableMissing={gameEditsTableMissing} locale={locale} />}
           {activeTab === "claims" && <ClaimsAdminPanel initialClaims={claims} tableMissing={claimsTableMissing} locale={locale} />}
 
           {activeTab === "studios" && (
@@ -500,7 +528,69 @@ export function AdminDashboardClient({
 
           {activeTab === "reviews" && <section className="border border-eg-border bg-eg-card p-4 sm:p-5"><p className="text-[11px] uppercase tracking-[0.14em] text-eg-muted">{t("moderation_label")}</p><h2 className="mt-1 font-bold text-eg-heading">{t("reviews_title")}</h2><p className="mt-1 text-xs text-eg-muted">{t("reviews_desc")}</p>{reviews.length === 0 ? <p className="py-8 text-center text-sm text-eg-muted">{t("no_reviews")}</p> : <div className="mt-4 divide-y divide-eg-border">{reviews.map((review) => <article key={review.id} className="py-3 first:pt-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-eg-heading">{review.profiles?.display_name || review.profiles?.username || t("unknown_user")}</span><span className="text-xs text-eg-muted">{t("on")}</span>{review.games?.title && <Link href={`/games/${review.games.slug}`} className="text-xs text-eg-gold hover:underline">{review.games.title}</Link>}<span className="flex items-center gap-0.5" aria-label={t("rating_aria", { rating: review.rating })}>{Array.from({ length: 10 }, (_, index) => <Star key={index} size={10} className={index < review.rating ? "text-eg-gold fill-eg-gold" : "text-eg-muted"} aria-hidden="true" />)}</span><span className="ms-auto text-xs text-eg-muted">{formatDate(review.created_at, locale)}</span><Button variant="ghost" size="sm" className="gap-1 text-red-400 hover:text-red-300" onClick={() => handleDeleteReview(review.id)}><Trash2 size={13} aria-hidden="true" />{t("remove")}</Button></div></article>)}</div>}</section>}
 
-          {activeTab === "messages" && <section className="border border-eg-border bg-eg-card p-4 sm:p-5"><p className="text-[11px] uppercase tracking-[0.14em] text-eg-muted">{t("inbox_label")}</p><h2 className="mt-1 font-bold text-eg-heading">{t("messages_title")}</h2><p className="mt-1 text-xs text-eg-muted">{t("messages_desc")}</p>{messages.length === 0 ? <p className="py-8 text-center text-sm text-eg-muted">{t("no_messages")}</p> : <div className="mt-4 space-y-3">{messages.map((message) => <article key={message.id} className={`border p-3 ${message.status === "new" ? "border-eg-gold/40 bg-eg-gold/5" : "border-eg-border"}`}><div className="flex flex-wrap items-center gap-2"><Badge variant={message.status === "new" ? "gold" : message.status === "read" ? "outline" : "green"}>{t(`message_status.${message.status}`)}</Badge><span className="text-sm font-medium text-eg-heading">{message.name}</span><span className="text-xs text-eg-muted">{message.email}</span><span className="ms-auto text-xs text-eg-muted">{formatDate(message.created_at, locale)}</span></div><p className="mt-2 text-sm font-semibold text-eg-text">{message.subject}</p><p className="mt-1 text-xs leading-relaxed text-eg-text-sub">{message.message}</p><div className="mt-3 flex flex-wrap gap-2">{message.status === "new" && <Button size="sm" variant="secondary" onClick={() => handleMessageStatus(message.id, "read")}>{t("mark_read")}</Button>}<Button size="sm" variant="secondary" onClick={() => handleMessageStatus(message.id, "resolved")}>{t("mark_resolved")}</Button><Button size="sm" variant="ghost" className="gap-1 text-red-400 hover:text-red-300" onClick={() => handleDeleteMessage(message.id)}><Trash2 size={13} aria-hidden="true" />{t("delete")}</Button></div></article>)}</div>}</section>}
+          {activeTab === "messages" && (
+            <section className="border border-eg-border bg-eg-card p-4 sm:p-5">
+              <p className="text-[11px] uppercase tracking-[0.14em] text-eg-muted">{t("inbox_label")}</p>
+              <h2 className="mt-1 font-bold text-eg-heading">{t("messages_title")}</h2>
+              <p className="mt-1 text-xs text-eg-muted">{t("messages_desc")}</p>
+              {messages.length === 0 ? <p className="py-8 text-center text-sm text-eg-muted">{t("no_messages")}</p> : (
+                <div className="mt-4 space-y-3">
+                  {messages.map((message) => (
+                    <article key={message.id} className={`border p-3 ${message.status === "new" ? "border-eg-gold/40 bg-eg-gold/5" : "border-eg-border"}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={message.status === "new" ? "gold" : message.status === "read" ? "outline" : "green"}>{t(`message_status.${message.status}`)}</Badge>
+                        <span className="text-sm font-medium text-eg-heading">{message.name}</span>
+                        <span className="text-xs text-eg-muted">{message.email}</span>
+                        <span className="ms-auto text-xs text-eg-muted">{formatDate(message.created_at, locale)}</span>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-eg-text">{message.subject}</p>
+                      <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-eg-text-sub">{message.message}</p>
+                      {(message.contact_replies ?? []).length > 0 && (
+                        <ol className="mt-3 space-y-2 border-s-2 border-eg-border ps-3">
+                          {(message.contact_replies ?? []).map((reply) => (
+                            <li key={reply.id} className={reply.from_admin ? "text-eg-text" : "text-eg-text-sub"}>
+                              <p className="text-[11px] text-eg-muted">
+                                <span className={reply.from_admin ? "font-semibold text-eg-gold" : "font-semibold text-eg-heading"}>{reply.from_admin ? t("thread_admin") : message.name}</span>
+                                {" · "}{formatDate(reply.created_at, locale)}
+                              </p>
+                              <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed">{reply.body}</p>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                      {replyingTo === message.id && (
+                        <div className="mt-3">
+                          <Textarea
+                            rows={4}
+                            maxLength={5000}
+                            value={replyText}
+                            onChange={(event) => setReplyText(event.target.value)}
+                            placeholder={t("reply_placeholder", { name: message.name })}
+                            aria-label={t("reply")}
+                            autoFocus
+                          />
+                          <p className="mt-1 text-[11px] text-eg-muted">{t("reply_hint")}</p>
+                        </div>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {replyingTo === message.id ? (
+                          <>
+                            <Button size="sm" loading={processing === `reply-${message.id}`} disabled={replyText.trim().length < 2} onClick={() => handleReply(message.id)}>{t("reply_send")}</Button>
+                            <Button size="sm" variant="ghost" onClick={() => { setReplyingTo(null); setReplyText(""); }}>{t("cancel")}</Button>
+                          </>
+                        ) : (
+                          <Button size="sm" className="gap-1" onClick={() => { setReplyingTo(message.id); setReplyText(""); }}><Mail size={13} aria-hidden="true" />{t("reply")}</Button>
+                        )}
+                        {message.status === "new" && <Button size="sm" variant="secondary" onClick={() => handleMessageStatus(message.id, "read")}>{t("mark_read")}</Button>}
+                        {message.status !== "resolved" && <Button size="sm" variant="secondary" onClick={() => handleMessageStatus(message.id, "resolved")}>{t("mark_resolved")}</Button>}
+                        <Button size="sm" variant="ghost" className="gap-1 text-red-400 hover:text-red-300" onClick={() => handleDeleteMessage(message.id)}><Trash2 size={13} aria-hidden="true" />{t("delete")}</Button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {activeTab === "users" && <section className="overflow-hidden border border-eg-border bg-eg-card"><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="border-b border-eg-border"><tr><th className="px-4 py-3 text-start text-xs font-medium text-eg-text-sub">{t("user")}</th><th className="px-4 py-3 text-start text-xs font-medium text-eg-text-sub">{t("role")}</th><th className="px-4 py-3 text-start text-xs font-medium text-eg-text-sub">{t("joined")}</th>{isSuperAdmin && <th className="px-4 py-3 text-start text-xs font-medium text-eg-text-sub">{t("actions")}</th>}</tr></thead><tbody className="divide-y divide-eg-border">{recentUsers.map((user) => <tr key={user.id} className="hover:bg-white/[0.03]"><td className="px-4 py-3"><div className="flex items-center gap-2"><Avatar src={user.avatar_url} name={user.display_name || user.username} size="xs" /><div><p className="font-medium text-eg-heading">{user.display_name || user.username}</p><p className="text-xs text-eg-muted">@{user.username}</p></div></div></td><td className="px-4 py-3"><Badge variant={user.role.includes("admin") ? "green" : user.role === "contributor" ? "gold" : "default"}>{roleLabel(user.role)}</Badge></td><td className="px-4 py-3 text-eg-text-sub">{formatDate(user.created_at, locale)}</td>{isSuperAdmin && <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{user.role === "user" && <Button size="sm" variant="secondary" onClick={() => handlePromote(user.id, "contributor")}>{t("to_contributor")}</Button>}{user.role === "contributor" && <Button size="sm" variant="secondary" onClick={() => handlePromote(user.id, "admin")}>{t("to_admin")}</Button>}{user.role === "admin" && user.id !== currentUserId && <Button size="sm" variant="secondary" onClick={() => handleDemote(user.id)}>{t("to_contributor")}</Button>}{user.id !== currentUserId && <Button size="sm" variant="ghost" className="gap-1 text-red-400 hover:text-red-300" loading={processing === `deluser-${user.id}`} onClick={() => handleDeleteUser(user.id)}><Trash2 size={12} aria-hidden="true" />{t("delete")}</Button>}</div></td>}</tr>)}</tbody></table></div></section>}
         </main>

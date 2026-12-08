@@ -19,8 +19,32 @@ function httpsUrlOn(hosts: string[], message: string) {
   }, message);
 }
 
-/** Images imported from Steam, itch.io, Google Play or the App Store. */
-const gameImageUrl = httpsUrlOn(IMAGE_HOSTS, "Must be a secure Steam, itch.io, Google Play or App Store image URL");
+/** Uploads go to this public bucket, under the uploader's own folder (policies in migration 007). */
+export const GAME_ASSETS_BUCKET = "game-assets";
+const GAME_ASSETS_PREFIX = `/storage/v1/object/public/${GAME_ASSETS_BUCKET}/`;
+
+/** True for an image uploaded to this site's game-assets bucket. */
+export function isUploadedGameImage(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    return url.protocol === "https:" && url.hostname === project.hostname && url.pathname.startsWith(GAME_ASSETS_PREFIX)
+      && !url.search && !url.pathname.includes("..");
+  } catch {
+    return false;
+  }
+}
+
+/** Images imported from Steam, itch.io, Google Play or the App Store, or uploaded by the submitter. */
+const gameImageUrl = z.string().url().max(2048).refine((value) => {
+  if (isUploadedGameImage(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && IMAGE_HOSTS.includes(url.hostname);
+  } catch {
+    return false;
+  }
+}, "Must be an uploaded image or a secure Steam, itch.io, Google Play or App Store image URL");
 const nullable = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((value) => value === "" || value === undefined ? null : value, schema.nullable());
 
 const videoSchema = z.object({

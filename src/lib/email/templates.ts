@@ -208,3 +208,59 @@ export function adminMessageEmail({
     }
   );
 }
+
+/** Sent when an admin replies to a message from the Contact page. */
+export function contactReplyEmail({ to, subject, reply }: { to: string; subject: string; reply: string }): EmailMessage {
+  const paragraphs = reply.split(/\n{2,}/).map((part) => part.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+  return build(
+    to,
+    `Re: ${subject} | EGGameDB`,
+    {
+      heading: `Reply to "${subject}"`,
+      paragraphs: [...paragraphs, "You can read the whole conversation and answer on the Contact page."],
+      button: { href: `${SITE_URL}/en/contact#my-messages`, label: "Open your messages" },
+    },
+    {
+      heading: `رد على رسالتك "${subject}"`,
+      paragraphs: ["رد فريق EGGameDB على رسالتك بالنص المكتوب أعلاه.", "يمكنك قراءة المحادثة كاملة والرد من صفحة اتصل بنا."],
+      button: { href: `${SITE_URL}/ar/contact#my-messages`, label: "افتح رسائلك" },
+    }
+  );
+}
+
+/** Sent when an admin approves or rejects changes the owner proposed for a live game. */
+export function gameEditReviewedEmail({ to, gameTitle, gameSlug, approved, note }: { to: string; gameTitle: string; gameSlug: string; approved: boolean; note: string | null }): EmailMessage {
+  const slug = encodeURIComponent(gameSlug);
+  if (approved) {
+    return build(
+      to,
+      `Your changes to ${gameTitle} are live | تم نشر تعديلاتك`,
+      {
+        heading: "Your changes are live",
+        paragraphs: [`We reviewed the changes you sent for ${gameTitle} and they are now on the game page.`],
+        button: { href: `${SITE_URL}/en/games/${slug}`, label: "View your game" },
+      },
+      {
+        heading: "تم نشر تعديلاتك",
+        paragraphs: [`راجعنا التعديلات التي أرسلتها على ${gameTitle} وأصبحت ظاهرة الآن في صفحة اللعبة.`],
+        button: { href: `${SITE_URL}/ar/games/${slug}`, label: "عرض لعبتك" },
+      }
+    );
+  }
+  const reason = note ? [`Reason: ${note}`] : [];
+  const reasonAr = note ? [`السبب: ${note}`] : [];
+  return build(
+    to,
+    `Your changes to ${gameTitle} were not approved | لم تتم الموافقة على تعديلاتك`,
+    {
+      heading: "Your changes were not approved",
+      paragraphs: [`We reviewed the changes you sent for ${gameTitle} and could not approve them. The game page stays as it was.`, ...reason, "You can edit the game again from your dashboard and send new changes."],
+      button: { href: `${SITE_URL}/en/dashboard`, label: "Open your dashboard" },
+    },
+    {
+      heading: "لم تتم الموافقة على تعديلاتك",
+      paragraphs: [`راجعنا التعديلات التي أرسلتها على ${gameTitle} ولم نتمكن من الموافقة عليها. صفحة اللعبة باقية كما هي.`, ...reasonAr, "يمكنك تعديل اللعبة مرة أخرى من لوحة التحكم وإرسال تعديلات جديدة."],
+      button: { href: `${SITE_URL}/ar/dashboard`, label: "افتح لوحة التحكم" },
+    }
+  );
+}

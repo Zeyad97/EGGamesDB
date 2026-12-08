@@ -12,7 +12,7 @@ import { extractSteamAppId, extractVimeoId, extractYoutubeId, htmlToText, normal
 import { gameSubmissionSchema, type GameSubmissionInput } from "@/lib/validators/game";
 import { Sparkles, X, PlusCircle, Send, Save, PlayCircle, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
-import Image from "next/image";
+import { GameImagesField } from "@/components/games/GameImagesField";
 import type { GamePlatform, Screenshot, SystemRequirements, Video } from "@/types";
 
 interface GameSubmissionFormProps {
@@ -25,12 +25,14 @@ interface GameSubmissionFormProps {
   gameId?: string;
   /** Admin editing an existing game: no draft button, back to the admin panel after saving. */
   adminEdit?: boolean;
+  /** Owner editing a live game: changes go to the admins as a proposal (migration 025). `pending` when one already waits. */
+  liveEdit?: { pending: boolean };
 }
 
 const PLATFORMS = ["steam", "itch", "mobile"] as const;
 const GENRES = ["Action", "Adventure", "RPG", "Strategy", "Puzzle", "Horror", "Simulation", "Sports", "Indie", "Casual", "Platformer", "Racing", "Fighting", "Educational"];
 
-export function GameSubmissionForm({ locale, initialData, gameId, defaultDeveloperName, defaultPlatform = "steam", adminEdit = false }: GameSubmissionFormProps) {
+export function GameSubmissionForm({ locale, initialData, gameId, defaultDeveloperName, defaultPlatform = "steam", adminEdit = false, liveEdit }: GameSubmissionFormProps) {
   const t = useTranslations("submission");
   const router = useRouter();
   const [importInput, setImportInput] = useState("");
@@ -41,6 +43,7 @@ export function GameSubmissionForm({ locale, initialData, gameId, defaultDevelop
   const [screenshots, setScreenshots] = useState<Screenshot[]>(initialData?.screenshots ?? []);
   const [tagInput, setTagInput] = useState("");
   const [videoLink, setVideoLink] = useState("");
+  const [uploading, setUploading] = useState(false);
   // macOS and Linux requirements are only filled by a Steam import.
   const [macRequirements, setMacRequirements] = useState<SystemRequirements | null>(initialData?.mac_requirements ?? null);
   const [linuxRequirements, setLinuxRequirements] = useState<SystemRequirements | null>(initialData?.linux_requirements ?? null);
@@ -204,6 +207,7 @@ export function GameSubmissionForm({ locale, initialData, gameId, defaultDevelop
         throw new Error(typeof json.error === "string" ? json.error : t("submit_error"));
       }
       if (adminEdit) { toast.success(t("admin_saved")); router.push("/admin"); router.refresh(); return; }
+      if (json.pendingEdit) { toast.success(t("edit_submitted")); router.push("/dashboard"); router.refresh(); return; }
       toast.success(draft ? t("draft_saved") : t("submitted"));
       if (!draft) router.push("/dashboard");
     } catch (err) {
@@ -232,10 +236,8 @@ export function GameSubmissionForm({ locale, initialData, gameId, defaultDevelop
         <div className="flex gap-2"><Input value={importInput} onChange={(e) => setImportInput(e.target.value)} placeholder={t(importKeys.placeholder)} aria-label={t(importKeys.label)} className="flex-1" onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void handleImport())} /><Button type="button" onClick={handleImport} loading={fetching} className="flex-shrink-0">{t(importKeys.button)}</Button></div>
         <p className="text-xs text-eg-muted mt-2">{t(importKeys.label)}</p>
       </motion.div>
-      {headerImage && <div className="relative aspect-video rounded-xl overflow-hidden mb-6"><Image src={headerImage} alt={t("header_preview")} fill className="object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" /></div>}
-      {capsuleImage && <div className="relative h-28 w-48 rounded-xl overflow-hidden mb-6"><Image src={capsuleImage} alt={t("capsule_preview")} fill className="object-cover" /></div>}
-      {screenshots.length > 0 && <div className="flex gap-2 overflow-x-auto pb-2 mb-6">{screenshots.map((s, i) => <div key={s.id ?? i} className="relative w-32 h-20 flex-shrink-0 rounded-lg overflow-hidden"><Image src={s.path_thumbnail} alt={t("screenshot_preview", { index: i + 1 })} fill className="object-cover" /></div>)}</div>}
       <form onSubmit={handleSubmit((data) => onSubmit(data, false), onInvalid)} className="space-y-6">
+        {liveEdit && <div className="border border-eg-gold/40 bg-eg-gold/5 p-3 text-sm"><p className="font-semibold text-eg-heading">{t(liveEdit.pending ? "live_edit_pending_title" : "live_edit_title")}</p><p className="mt-1 text-xs leading-relaxed text-eg-text-sub">{t(liveEdit.pending ? "live_edit_pending_desc" : "live_edit_desc")}</p></div>}
         {errorsList.length > 0 && <div role="alert" className="border border-eg-red bg-eg-red/10 p-3 text-sm text-red-300"><ul className="list-disc ps-5">{errorsList}</ul></div>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><Input label={`${t("game_title")} (EN) *`} error={fieldError("title")} {...register("title")} /><Input label={`${t("game_title")} (AR)`} dir="rtl" error={fieldError("title_ar")} {...register("title_ar")} /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><Textarea label={`${t("short_desc")} (EN) *`} rows={3} error={fieldError("short_description")} {...register("short_description")} /><Textarea label={`${t("short_desc")} (AR)`} rows={3} dir="rtl" error={fieldError("short_description_ar")} {...register("short_description_ar")} /></div>
@@ -267,6 +269,7 @@ export function GameSubmissionForm({ locale, initialData, gameId, defaultDevelop
         ) : (
           <div className="grid grid-cols-2 gap-4"><Input label={t("steam_id_label")} placeholder="1234567" error={fieldError("steam_app_id")} {...register("steam_app_id")} /><Input label={t("steam_url")} placeholder={t("steam_url_placeholder")} type="url" error={fieldError("steam_url")} {...register("steam_url")} /></div>
         )}
+        <GameImagesField headerImage={headerImage} onHeaderImage={(url) => { setHeaderImage(url); setCapsuleImage(""); }} screenshots={screenshots} onScreenshots={setScreenshots} onUploadingChange={setUploading} />
         <div>
           <label htmlFor="video-link" className="block text-sm font-medium text-eg-text-sub mb-2">{t("videos")}</label>
           {videos.length > 0 && <ul className="mb-2 space-y-1.5">{videos.map((video) => (
@@ -287,7 +290,7 @@ export function GameSubmissionForm({ locale, initialData, gameId, defaultDevelop
           <p className="mt-1 text-xs text-eg-muted">{t("requirements_hint")}</p>
         </div>}
         <div className="flex items-center gap-6"><label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-eg-gold" {...register("is_free")} /><span className="text-sm text-eg-text-sub">{t("is_free")}</span></label>{!isFree && <Input label={`${t("price")} (USD)`} type="number" step="0.01" min="0" className="max-w-32" error={fieldError("price_usd")} {...register("price_usd", { valueAsNumber: true })} />}</div>
-        <div className="flex gap-3 pt-4 border-t border-eg-border">{!adminEdit && <Button type="button" variant="secondary" size="lg" loading={submitting} disabled={submitting} onClick={handleSubmit((d) => onSubmit(d, true), onInvalid)} className="gap-2"><Save size={16} /> {t("save_draft")}</Button>}<Button type="submit" loading={submitting} disabled={submitting} size="lg" className="flex-1 gap-2"><Send size={16} /> {adminEdit ? t("admin_save") : gameId ? t("update") : t("submit_review")}</Button></div>
+        <div className="flex gap-3 pt-4 border-t border-eg-border">{!adminEdit && !liveEdit && <Button type="button" variant="secondary" size="lg" loading={submitting} disabled={submitting || uploading} onClick={handleSubmit((d) => onSubmit(d, true), onInvalid)} className="gap-2"><Save size={16} /> {t("save_draft")}</Button>}<Button type="submit" loading={submitting} disabled={submitting || uploading} size="lg" className="flex-1 gap-2"><Send size={16} /> {adminEdit ? t("admin_save") : liveEdit ? t("send_edit") : gameId ? t("update") : t("submit_review")}</Button></div>
       </form>
     </div>
   );

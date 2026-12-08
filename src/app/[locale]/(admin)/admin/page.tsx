@@ -3,6 +3,7 @@ import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { redirect } from "next/navigation";
 import { studioKey, type StudioRow } from "@/lib/validators/studio";
 import type { AdminClaimRow } from "@/components/admin/ClaimsAdminPanel";
+import type { AdminGameEditRow } from "@/components/admin/GameEditsAdminPanel";
 import type { AdminGameRow } from "@/components/admin/AllGamesAdminPanel";
 
 interface AdminPageProps {
@@ -43,7 +44,7 @@ export default async function AdminPage({ params }: AdminPageProps) {
     supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(10),
     supabase.from("games").select("*").eq("status", "approved").order("created_at", { ascending: false }).limit(50),
     supabase.from("games").select("*").eq("status", "approved").not("spotlight_at", "is", null).order("spotlight_at", { ascending: false }).limit(1).single(),
-    supabase.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(50),
+    supabase.from("contact_messages").select("*, contact_replies(*)").order("created_at", { ascending: false }).order("created_at", { referencedTable: "contact_replies", ascending: true }).limit(50),
     supabase.from("game_reviews").select("*, profiles!game_reviews_user_id_fkey(username, display_name), games!game_reviews_game_id_fkey(title, slug)").order("created_at", { ascending: false }).limit(50),
   ]);
 
@@ -103,6 +104,14 @@ export default async function AdminPage({ params }: AdminPageProps) {
     owner: row.games?.developer_id ? ownersById.get(row.games.developer_id) ?? null : null,
   }));
 
+  // Changes owners proposed for their live games (migration 025).
+  const { data: editRows, error: editsError } = await supabase
+    .from("game_edits")
+    .select("*, games(*), submitter:profiles!game_edits_submitted_by_fkey(username, display_name)")
+    .eq("status", "pending")
+    .order("updated_at", { ascending: true })
+    .limit(100);
+
   // Every game for the "All games" panel. A game can be messaged when an account
   // owns it or a claimed studio page matches its developer name.
   const { data: catalogRows } = await supabase
@@ -131,6 +140,8 @@ export default async function AdminPage({ params }: AdminPageProps) {
       allGames={allGames}
       claims={claims}
       claimsTableMissing={!!claimsError}
+      gameEdits={(editRows ?? []) as AdminGameEditRow[]}
+      gameEditsTableMissing={!!editsError}
       studios={(studioRows ?? []) as StudioRow[]}
       studiosTableMissing={!!studioError}
       studioGameCounts={studioGameCounts}

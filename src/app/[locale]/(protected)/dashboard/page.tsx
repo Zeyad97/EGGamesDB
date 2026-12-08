@@ -20,6 +20,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
   const isDeveloper = ["contributor", "admin", "super_admin"].includes(profile.role);
 
   let games: Game[] = [];
+  let pendingEditGameIds: string[] = [];
   if (isDeveloper) {
     const { data } = await supabase
       .from("games")
@@ -27,12 +28,16 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
       .eq("developer_id", profile.id)
       .order("created_at", { ascending: false });
     games = (data ?? []) as Game[];
+    // Live games with changes waiting for an admin (migration 025; none before it).
+    const { data: edits } = await supabase.from("game_edits").select("game_id").eq("submitted_by", profile.id).eq("status", "pending");
+    pendingEditGameIds = (edits ?? []).map((edit) => edit.game_id as string);
   }
 
   return (
     <DeveloperDashboardClient
       profile={profile}
       games={games}
+      pendingEditGameIds={pendingEditGameIds}
       isDeveloper={isDeveloper}
       locale={locale}
     />

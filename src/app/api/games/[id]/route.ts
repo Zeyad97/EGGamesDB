@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { gameSubmissionSchema } from "@/lib/validators/game";
 import { gameFieldsFromSubmission } from "@/lib/game-fields";
 import { isAllowedStateChangeOrigin } from "@/lib/security/request";
@@ -38,8 +39,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const isAdmin = !!profile && ["admin", "super_admin"].includes(profile.role);
   const isOwner = existing.developer_id === user.id;
   if (!isOwner && !isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (!isAdmin && !["draft", "pending", "rejected"].includes(existing.status)) {
-    return NextResponse.json({ error: "Only draft, pending, or rejected games can be edited" }, { status: 403 });
+  // Owners of a live game propose changes instead (see below); other statuses can't be edited.
+  const proposeEdit = !isAdmin && existing.status === "approved";
+  if (!isAdmin && !proposeEdit && !["draft", "pending", "rejected"].includes(existing.status)) {
+    return NextResponse.json({ error: "Only draft, pending, rejected, or live games can be edited" }, { status: 403 });
   }
 
   let body: unknown;
@@ -54,6 +57,22 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const data = parsed.data;
+
+  if (proposeEdit) {
+    // The live page stays as it is; the changes wait in game_edits (migration 025)
+    // for an admin. A newer proposal replaces the one still waiting.
+    const admin = createAdminClient();
+    const changes = gameFieldsFromSubmission(data);
+    const { data: waiting } = await admin.from("game_edits").select("id").eq("game_id", id).eq("status", "pending").maybeSingle();
+    const { error: editError } = waiting
+      ? await admin.from("game_edits").update({ changes, submitted_by: user.id, updated_at: new Date().toISOString() }).eq("id", waiting.id)
+      : await admin.from("game_edits").insert({ game_id: id, submitted_by: user.id, changes });
+    if (editError) {
+      console.error("Game edit save failed", editError.code, editError.message);
+      return NextResponse.json({ error: "Could not save your changes. Try again." }, { status: 500 });
+    }
+    return NextResponse.json({ pendingEdit: true }, { status: 202 });
+  }
   // An admin edit keeps the game's status (an approved game stays live);
   // owners save a draft or send it for review.
   const status = isAdmin && existing.status !== "draft"

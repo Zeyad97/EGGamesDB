@@ -148,6 +148,17 @@ export interface ContactMessage {
   message: string;
   status: "new" | "read" | "resolved";
   created_at: string;
+  /** The conversation after the first message, oldest first (migration 024). */
+  contact_replies?: ContactReply[];
+}
+
+export interface ContactReply {
+  id: string;
+  message_id: string;
+  author_id: string | null;
+  from_admin: boolean;
+  body: string;
+  created_at: string;
 }
 
 export interface SteamGameData {
