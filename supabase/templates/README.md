@@ -36,7 +36,7 @@ In Supabase Dashboard, open **Authentication → URL Configuration**. Set **Site
 
 ## Forgot password
 
-The forgot-password flow sends users through the PKCE callback at `/api/auth/callback`, then returns them to the password reset form. Install the **Reset password** email template from `reset-password.html` so recovery emails use the correct confirmation link.
+The forgot-password flow sends a link that works in any browser (not only the one that asked for it, unlike PKCE links) and returns to `/<locale>/reset-password`. This needs `https://www.eggamedb.com/**` in **Redirect URLs**. Install the **Reset password** email template from `reset-password.html` so recovery emails use the correct confirmation link.
 
 ## Set the sender name and address
 

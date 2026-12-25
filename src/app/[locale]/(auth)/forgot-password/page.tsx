@@ -10,7 +10,7 @@ import { Mail } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { createClient } from "@/lib/supabase/client";
+import { createRecoveryClient } from "@/lib/supabase/client";
 import { loginSchema } from "@/lib/validators/auth";
 
 type ForgotPasswordInput = { email: string };
@@ -39,9 +39,9 @@ export default function ForgotPasswordPage() {
   const onSubmit = async ({ email }: ForgotPasswordInput) => {
     setLoading(true);
     try {
-      const supabase = createClient();
+      const supabase = createRecoveryClient();
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/api/auth/callback?locale=${locale}&next=/reset-password`,
+        redirectTo: `${window.location.origin}/${locale}/reset-password`,
       });
 
       if (error) {

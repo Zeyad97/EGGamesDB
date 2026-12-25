@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -19,6 +19,7 @@ export default function ResetPasswordPage() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [hasSession, setHasSession] = useState(false);
   const [loading, setLoading] = useState(false);
+  const checked = useRef(false);
   const validationError = (message?: string) =>
     message && tv.has(message) ? tv(message as never) : message;
   const {
@@ -28,18 +29,34 @@ export default function ResetPasswordPage() {
   } = useForm<ResetPasswordInput>({ resolver: zodResolver(resetPasswordSchema) });
 
   useEffect(() => {
-    let active = true;
+    // Once only: the first run takes the tokens out of the URL.
+    if (checked.current) return;
+    checked.current = true;
+
     const checkSession = async () => {
-      const { data, error } = await createClient().auth.getUser();
-      if (active) {
-        setHasSession(Boolean(data.user) && !error);
-        setCheckingSession(false);
+      const supabase = createClient();
+      // The email link lands here with the session in the fragment (see createRecoveryClient).
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      const access_token = fragment.get("access_token");
+      const refresh_token = fragment.get("refresh_token");
+      const failed = fragment.has("error") || fragment.has("error_code");
+      if (window.location.hash) {
+        window.history.replaceState(window.history.state, "", window.location.pathname);
       }
+      if (failed) return false;
+      if (access_token && refresh_token) {
+        const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+        return !error;
+      }
+      const { data, error } = await supabase.auth.getUser();
+      return Boolean(data.user) && !error;
     };
-    void checkSession();
-    return () => {
-      active = false;
-    };
+    void checkSession()
+      .catch(() => false)
+      .then((valid) => {
+        setHasSession(valid);
+        setCheckingSession(false);
+      });
   }, []);
 
   const onSubmit = async ({ password }: ResetPasswordInput) => {

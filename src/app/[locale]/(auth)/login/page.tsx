@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { Lock, Mail } from "lucide-react";
@@ -26,7 +26,11 @@ export default function LoginPage() {
   const next = safeNextPath(searchParams.get("next")) ?? "/";
   const router = useRouter();
   const supabase = createClient();
+  const locale = useLocale();
   const [loading, setLoading] = useState(false);
+  // Set when the password is right but the email was never confirmed.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
 
   const {
     register,
@@ -36,11 +40,18 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginInput) => {
     setLoading(true);
+    setUnconfirmedEmail(null);
     const { error } = await supabase.auth.signInWithPassword(data);
     setLoading(false);
 
     if (error) {
-      toast.error(t("auth_error"));
+      if (error.code === "email_not_confirmed") {
+        setUnconfirmedEmail(data.email);
+      } else if (error.code === "invalid_credentials") {
+        toast.error(t("invalid_credentials"));
+      } else {
+        toast.error(error.status === 429 ? t("reset_rate_limited") : t("auth_error"));
+      }
       return;
     }
 
@@ -48,6 +59,19 @@ export default function LoginPage() {
     // No router.refresh() here: it cancels the navigation and leaves the user
     // on the login page. The destination renders fresh with the new session.
     router.replace(next);
+  };
+
+  const resendConfirmation = async () => {
+    if (!unconfirmedEmail) return;
+    setResending(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: unconfirmedEmail,
+      options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?locale=${locale}&next=/profile` },
+    });
+    setResending(false);
+    if (error) toast.error(error.status === 429 ? t("reset_rate_limited") : t("auth_error"));
+    else toast.success(t("confirmation_resent"));
   };
 
   return (
@@ -64,6 +88,15 @@ export default function LoginPage() {
           <p role="status" className="mt-3 border border-eg-blue/40 bg-eg-blue/10 p-3 text-xs leading-5 text-eg-text-sub">
             {t("email_confirmed_login")}
           </p>
+        )}
+
+        {unconfirmedEmail && (
+          <div role="alert" className="mt-3 border border-eg-gold/40 bg-eg-gold/10 p-3 text-xs leading-5 text-eg-text-sub">
+            <p>{t("email_not_confirmed")}</p>
+            <Button type="button" size="sm" loading={resending} onClick={resendConfirmation} className="mt-2">
+              {t("resend_confirmation")}
+            </Button>
+          </div>
         )}
 
         <div className="mt-4 border border-eg-border bg-eg-card p-4">

@@ -19,6 +19,8 @@ export function AuthRedirectHandler() {
 
     const location = window.location;
     if (location.pathname.startsWith("/api/")) return;
+    // The reset page reads its own link.
+    if (location.pathname.endsWith("/reset-password")) return;
 
     const query = new URLSearchParams(location.search);
     const code = query.get("code");
