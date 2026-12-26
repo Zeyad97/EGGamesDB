@@ -2,11 +2,11 @@ import { getTranslations } from "next-intl/server";
 import { CatalogPage } from "@/components/games/CatalogPage";
 import { buildAlternates } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 21600;
 
 interface GamesPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<Record<string, string>>;
 }
 
 export async function generateMetadata({ params }: GamesPageProps) {
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: GamesPageProps) {
 }
 
 /** Steam catalog. itch.io games are listed on /itch. */
-export default async function GamesPage({ params, searchParams }: GamesPageProps) {
+export default async function GamesPage({ params }: GamesPageProps) {
   const { locale } = await params;
-  return <CatalogPage locale={locale} sp={await searchParams} platform="steam" />;
+  return <CatalogPage locale={locale} sp={{}} platform="steam" />;
 }

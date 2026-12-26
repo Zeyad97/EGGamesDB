@@ -6,7 +6,7 @@ import { buildCsp, createNonce } from "./lib/security/csp";
 
 const intlMiddleware = createMiddleware(routing);
 
-const PROTECTED_PATHS = ["/submit", "/profile", "/dashboard", "/claim"];
+const PROTECTED_PATHS = ["/submit", "/profile", "/dashboard", "/claim", "/preview"];
 const ADMIN_PATHS = ["/admin"];
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -81,7 +81,14 @@ export async function proxy(incoming: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next|api|favicon|icon|apple-icon|public|.*\\..*).*)" ],
+  // Public pages (/en/..., /ar/...) are served saved from the CDN and must not run
+  // this function: it would use CPU on every visit. It handles addresses without a
+  // language, and the pages that need a session or a nonce.
+  // Keep the page list in step with PRIVATE_PAGES in next.config.ts.
+  matcher: [
+    "/((?!_next|api|favicon|icon|apple-icon|public|(?:en|ar)(?:/|$)|.*\\..*).*)",
+    "/(en|ar)/(login|register|verify-email|forgot-password|reset-password|admin|submit|profile|dashboard|claim|preview)/:path*",
+  ],
 };
 
 // Also export as default for compatibility

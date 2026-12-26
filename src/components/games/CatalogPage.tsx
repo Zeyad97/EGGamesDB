@@ -1,13 +1,14 @@
 import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { GamesGrid } from "@/components/games/GamesGrid";
 import { GameFiltersBar } from "@/components/games/GameFiltersBar";
 import { SpotlightBanner } from "@/components/games/SpotlightBanner";
 import { DemoNotice } from "@/components/games/DemoNotice";
 import { DEMO_GAMES, queryDemoGames } from "@/lib/demo-games";
 import type { Game, GameFilters, GamePlatform } from "@/types";
-import { SITE_URL } from "@/lib/site";
+import { buildAlternates, SITE_URL } from "@/lib/site";
 
 /**
  * Shared catalog for /games (Steam), /itch (itch.io) and /mobile (Google Play
@@ -16,6 +17,19 @@ import { SITE_URL } from "@/lib/site";
  */
 
 const PAGE_SIZE = 20;
+const CATALOG_PATHS = { steam: "games", itch: "itch", mobile: "mobile" } as const satisfies Record<GamePlatform, string>;
+
+/** The store shown by a catalog address: "games" is Steam. */
+export function platformOf(catalog: string): GamePlatform | null {
+  return (Object.keys(CATALOG_PATHS) as GamePlatform[]).find((platform) => CATALOG_PATHS[platform] === catalog) ?? null;
+}
+
+export async function catalogMetadata(locale: string, catalog: string) {
+  if (!platformOf(catalog)) return {};
+  const t = await getTranslations({ locale, namespace: "seo" });
+  return { title: t(`${catalog}_title`), description: t(`${catalog}_description`), alternates: buildAlternates(locale, `/${catalog}`) };
+}
+
 const SORT_COLUMNS = ["created_at", "title", "average_rating", "view_count", "release_date"] as const satisfies readonly NonNullable<GameFilters["sortBy"]>[];
 
 interface CatalogPageProps {
@@ -66,12 +80,13 @@ export async function CatalogPage({ locale, sp, platform }: CatalogPageProps) {
       .select("id", { count: "exact", head: true })
       .eq("status", "approved")
       .eq("platform", platform);
-    if (error || (approvedCount ?? 0) === 0) {
+    if (error) throw error;
+    if ((approvedCount ?? 0) === 0) {
       // The itch.io and mobile catalogs never show Steam demo listings; they show their empty state instead.
       usingDemo = steam;
     } else {
       try {
-        const [{ data: spotlight }, { data: rows, count: total }] = await Promise.all([
+        const [{ data: spotlight }, { data: rows, count: total, error: rowsError }] = await Promise.all([
           client
             .from("games")
             .select("*")
@@ -94,9 +109,19 @@ export async function CatalogPage({ locale, sp, platform }: CatalogPageProps) {
               query = query.contains("tags", [filters.tag]);
             }
 
+            // "Newest" means the newest release: many games are added on the same
+            // day, so the date they were added says nothing about how new they are.
+            const newest = filters.sortBy === "created_at" || filters.sortBy === "release_date";
+            if (newest) {
+              query = query.order("release_date", { ascending: false, nullsFirst: false });
+            } else {
+              query = query.order(filters.sortBy ?? "title", { ascending: filters.sortBy === "title" });
+              if (filters.sortBy === "average_rating") query = query.order("rating_count", { ascending: false });
+              if (filters.sortBy !== "title") query = query.order("release_date", { ascending: false, nullsFirst: false });
+            }
+
             return query
-              .order(filters.sortBy ?? "created_at", { ascending: filters.sortOrder === "asc" })
-              .order(filters.sortBy === "average_rating" ? "rating_count" : "created_at", { ascending: false })
+              .order("created_at", { ascending: false })
               .order("title", { ascending: true })
               .range(
                 ((filters.page ?? 1) - 1) * PAGE_SIZE,
@@ -104,15 +129,18 @@ export async function CatalogPage({ locale, sp, platform }: CatalogPageProps) {
               );
           })(),
         ]);
+        if (rowsError && rowsError.code !== "PGRST103") throw rowsError;
         spotlightGame = (spotlight as Game | null) ?? null;
         games = (rows ?? []) as Game[];
         count = total ?? 0;
-      } catch {
+      } catch (error) {
+        keepLastGoodPage(error);
         // Supabase became unreachable mid-request: fall back to demos.
         usingDemo = steam;
       }
     }
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     usingDemo = steam;
   }
 
@@ -137,6 +165,9 @@ export async function CatalogPage({ locale, sp, platform }: CatalogPageProps) {
       spotlightGame = DEMO_GAMES[0];
     }
   }
+
+  // A page past the end is not a page; saving it would only collect empty copies.
+  if ((filters.page ?? 1) > 1 && games.length === 0) notFound();
 
   const showSpotlight =
     Boolean(spotlightGame) &&
@@ -189,8 +220,9 @@ export async function CatalogPage({ locale, sp, platform }: CatalogPageProps) {
         {showSpotlight && <SpotlightBanner game={spotlightGame as Game} locale={locale} />}
 
         <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-[200px_minmax(0,1fr)]">
-          <GameFiltersBar currentFilters={filters} totalCount={count ?? 0} locale={locale} />
+          <GameFiltersBar basePath={`/${CATALOG_PATHS[platform]}`} currentFilters={filters} totalCount={count ?? 0} locale={locale} />
           <GamesGrid
+            basePath={`/${CATALOG_PATHS[platform]}`}
             games={(games ?? []) as Game[]}
             locale={locale}
             totalCount={count ?? 0}

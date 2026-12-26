@@ -1,4 +1,9 @@
-// Content Security Policy with a fresh nonce per request (set in proxy.ts).
+// Two policies. Public pages are saved and served from the CDN, so they cannot
+// carry a per-request nonce: buildPublicCsp() allows inline scripts from the page
+// itself (set in next.config.ts). Sign-in, account and admin pages are rendered
+// per request and keep the strict nonce policy (set in proxy.ts).
+//
+// The nonce policy:
 // Next.js reads the nonce from the request's CSP header and adds it to its own
 // scripts, so no inline script runs unless the server rendered it. Scripts
 // those scripts load (Vercel Analytics, hls.js worker) are allowed through
@@ -38,11 +43,19 @@ export function createNonce(): string {
 }
 
 export function buildCsp(nonce: string): string {
+  // 'self' and the host are fallbacks for old browsers without 'strict-dynamic'.
+  return policy(`'self' 'nonce-${nonce}' 'strict-dynamic' https://va.vercel-scripts.com`);
+}
+
+export function buildPublicCsp(): string {
+  return policy("'self' 'unsafe-inline' https://va.vercel-scripts.com");
+}
+
+function policy(scriptSources: string): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
-    // 'self' and the host are fallbacks for old browsers without 'strict-dynamic'.
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://va.vercel-scripts.com${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src ${scriptSources}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     `img-src 'self' data: blob: ${IMAGE_HOSTS.join(" ")}`,

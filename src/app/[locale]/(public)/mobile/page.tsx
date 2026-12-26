@@ -2,11 +2,11 @@ import { getTranslations } from "next-intl/server";
 import { CatalogPage } from "@/components/games/CatalogPage";
 import { buildAlternates } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 21600;
 
 interface MobileGamesPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<Record<string, string>>;
 }
 
 export async function generateMetadata({ params }: MobileGamesPageProps) {
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: MobileGamesPageProps) {
 }
 
 /** Mobile catalog (Google Play and App Store), kept separate from Steam (/games) and itch.io (/itch). */
-export default async function MobileGamesPage({ params, searchParams }: MobileGamesPageProps) {
+export default async function MobileGamesPage({ params }: MobileGamesPageProps) {
   const { locale } = await params;
-  return <CatalogPage locale={locale} sp={await searchParams} platform="mobile" />;
+  return <CatalogPage locale={locale} sp={{}} platform="mobile" />;
 }

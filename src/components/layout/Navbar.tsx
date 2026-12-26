@@ -32,7 +32,8 @@ export function Navbar({ locale }: { locale: string }) {
   const t = useTranslations("nav");
   const tc = useTranslations("common");
   const tw = useTranslations("wishlist");
-  const pathname = usePathname();
+  // While a rewritten catalog page (next.config.ts) renders on the server its path is /browse/games/2.
+  const pathname = usePathname().replace(/^\/browse(\/[a-z]+).*$/, "$1");
   const router = useRouter();
   const supabase = createClient();
   const { profile, setProfile } = useAuthStore();

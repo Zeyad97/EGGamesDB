@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import {
@@ -33,6 +33,7 @@ import { SystemRequirements } from "@/components/games/SystemRequirements";
 import { createClient } from "@/lib/supabase/client";
 import { isDemoGame } from "@/lib/demo-games";
 import { sanitizeGameDescription } from "@/lib/security/sanitize-html";
+import { refreshPage } from "@/lib/refresh-page";
 import { useAuthStore } from "@/store/auth";
 import { formatDate, formatNumber } from "@/lib/utils";
 import type { Game, GameReview, Profile } from "@/types";
@@ -76,6 +77,18 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
   // a preview: no wishlist, ratings, reports or claims until it is live.
   const preview = !demo && game.status !== "approved";
   const readOnly = demo || preview;
+
+  // The page is saved, so the browser reports the view.
+  useEffect(() => {
+    if (readOnly) return;
+    void fetch("/api/views", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game: game.id }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [readOnly, game.id]);
+
   const isOwner = Boolean(profile && game.developer_id === profile.id);
   const editHref = isOwner ? `/submit?edit=${encodeURIComponent(game.slug)}` : `/admin/games/${game.id}/edit`;
 
@@ -302,7 +315,7 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
                 />
               )}
               {activeTab === "reviews" && (
-                <ReviewsSection reviews={reviews} gameId={game.id} profile={profile} demo={demo} />
+                <ReviewsSection reviews={reviews} gameId={game.id} gameSlug={game.slug} profile={profile} demo={demo} />
               )}
             </div>
           </div>
@@ -432,11 +445,13 @@ function MetaRow({
 function ReviewsSection({
   reviews,
   gameId,
+  gameSlug,
   profile,
   demo,
 }: {
   reviews: GameReview[];
   gameId: string;
+  gameSlug: string;
   profile: Profile | null;
   demo: boolean;
 }) {
@@ -481,6 +496,7 @@ function ReviewsSection({
     }
 
     toast.success(t("submit_review_action"));
+    refreshPage({ game: gameSlug });
     setReviewList((previous) => [data, ...previous]);
     setRating(0);
   };
@@ -492,6 +508,7 @@ function ReviewsSection({
       return;
     }
     toast.success(t("remove"));
+    refreshPage({ game: gameSlug });
     setReviewList((previous) => previous.filter((review) => review.id !== reviewId));
   };
 

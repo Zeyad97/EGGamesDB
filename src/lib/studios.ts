@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { DEMO_GAMES } from "@/lib/demo-games";
 import { slugify } from "@/lib/utils";
 import {
@@ -84,9 +84,11 @@ function byNewest(a: Game, b: Game) {
 async function loadApprovedGames(demoFallback: boolean): Promise<Game[]> {
   let games: Game[] = [];
   try {
-    const { data } = await createPublicClient().from("games").select("*").eq("status", "approved");
+    const { data, error } = await createPublicClient().from("games").select("*").eq("status", "approved");
+    if (error) throw error;
     games = (data ?? []) as Game[];
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     games = [];
   }
   if (games.length === 0 && demoFallback) games = DEMO_GAMES;

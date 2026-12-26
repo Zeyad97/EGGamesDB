@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refreshGame } from "@/lib/revalidate";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gameSubmissionSchema } from "@/lib/validators/game";
@@ -111,5 +112,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return NextResponse.json({ error: "Could not save the game. Try again." }, { status: 500 });
   }
 
+  if (game.status === "approved") refreshGame(game);
   return NextResponse.json({ game }, { status: 200 });
 }

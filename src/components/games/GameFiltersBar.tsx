@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import type { GameFilters } from "@/types";
 
 interface GameFiltersBarProps {
+  /** The catalog address, e.g. "/mobile". */
+  basePath: string;
   currentFilters: GameFilters;
   totalCount: number;
   locale: string;
@@ -21,12 +23,11 @@ interface GameFiltersBarProps {
  * control row with a collapsible genre list on mobile. All state lives in
  * the URL, so pagination and links keep working.
  */
-export function GameFiltersBar({ currentFilters, totalCount, locale }: GameFiltersBarProps) {
+export function GameFiltersBar({ basePath, currentFilters, totalCount, locale }: GameFiltersBarProps) {
   const t = useTranslations("games");
   const tc = useTranslations("common");
   const th = useTranslations("home");
   const router = useRouter();
-  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState(currentFilters.search ?? "");
   const [genresOpen, setGenresOpen] = useState(false);
@@ -45,7 +46,7 @@ export function GameFiltersBar({ currentFilters, totalCount, locale }: GameFilte
     if (merged.sortBy && merged.sortBy !== "created_at") params.set("sort", merged.sortBy);
     if (merged.page && merged.page > 1) params.set("page", String(merged.page));
     const query = params.toString();
-    return query ? `${pathname}?${query}` : pathname;
+    return query ? `${basePath}?${query}` : basePath;
   };
 
   const update = (changes: Partial<GameFilters>) => {
@@ -58,7 +59,6 @@ export function GameFiltersBar({ currentFilters, totalCount, locale }: GameFilte
     { value: "average_rating", label: t("sort_rating") },
     { value: "view_count", label: t("sort_popular") },
     { value: "title", label: t("sort_title") },
-    { value: "release_date", label: t("release_date") },
   ];
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
@@ -161,7 +161,7 @@ export function GameFiltersBar({ currentFilters, totalCount, locale }: GameFilte
             <Select
               aria-label={t("sort_by")}
               options={sortOptions}
-              value={currentFilters.sortBy ?? "created_at"}
+              value={currentFilters.sortBy === "release_date" ? "created_at" : currentFilters.sortBy ?? "created_at"}
               onChange={(event) => update({ sortBy: event.target.value as GameFilters["sortBy"], page: undefined })}
             />
           </div>
@@ -214,7 +214,7 @@ export function GameFiltersBar({ currentFilters, totalCount, locale }: GameFilte
           <Select
             id="catalog-sort"
             options={sortOptions}
-            value={currentFilters.sortBy ?? "created_at"}
+            value={currentFilters.sortBy === "release_date" ? "created_at" : currentFilters.sortBy ?? "created_at"}
             onChange={(event) => update({ sortBy: event.target.value as GameFilters["sortBy"], page: undefined })}
             className="py-1.5"
           />

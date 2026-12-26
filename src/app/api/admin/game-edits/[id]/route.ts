@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshGame } from "@/lib/revalidate";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: edit } = await admin.from("game_edits").select("id, game_id, submitted_by, changes, status").eq("id", id).maybeSingle();
   if (!edit) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (edit.status !== "pending") return NextResponse.json({ error: "Already reviewed" }, { status: 409 });
-  const { data: game } = await admin.from("games").select("id, title, slug, status").eq("id", edit.game_id).maybeSingle();
+  const { data: game } = await admin.from("games").select("id, title, slug, status, developer_name").eq("id", edit.game_id).maybeSingle();
   if (!game) return NextResponse.json({ error: "Game not found" }, { status: 404 });
 
   if (action === "approve") {
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.error("Game edit apply failed", error.code, error.message);
       return NextResponse.json({ error: "Could not apply the changes." }, { status: 500 });
     }
+    refreshGame(game);
   }
 
   const { error: reviewError } = await admin.from("game_edits").update({

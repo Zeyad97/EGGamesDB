@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { GameCard } from "@/components/games/GameCard";
 import { Link } from "@/i18n/navigation";
+import { refreshPage } from "@/lib/refresh-page";
 import { createClient } from "@/lib/supabase/client";
 import { profileUpdateSchema, type ProfileUpdateInput } from "@/lib/validators/auth";
 import { formatDate } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function ProfileClient({ profile, games, wishlist: initialWishlist, wishl
     const { error } = await supabase.from("profiles").update(data).eq("id", profile.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    refreshPage({ developer: profile.username });
     toast.success(t("toast_updated"));
   };
 

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { StudioFormFields, studioFormErrors, STUDIO_LOGO_BUCKET, STUDIO_LOGO_STORAGE_MARKER, type StudioFormErrors } from "@/components/studios/StudioFormFields";
 import { StudioLogo } from "@/components/studios/StudioLogo";
 import { Link } from "@/i18n/navigation";
+import { refreshPage } from "@/lib/refresh-page";
 import { createClient } from "@/lib/supabase/client";
 import { slugify } from "@/lib/utils";
 import {
@@ -131,6 +132,7 @@ export function StudiosAdminPanel({ initialStudios, tableMissing, initialGameCou
       setStudios((prev) => [...prev, saved].sort((a, b) => a.name.localeCompare(b.name)));
       setSuggestions((prev) => prev.filter((name) => studioKey(name) !== studioKey(saved.name)));
     }
+    refreshPage({ studio: saved.slug });
     toast.success(t("studios.saved"));
     closeForm();
   };
@@ -170,6 +172,7 @@ export function StudiosAdminPanel({ initialStudios, tableMissing, initialGameCou
     if (error) { toast.error(error.message); return; }
     setStudios((prev) => prev.filter((item) => item.id !== row.id));
     if (editing?.mode === "edit" && editing.row.id === row.id) closeForm();
+    refreshPage({ studio: row.slug });
     toast.success(t("studios.deleted"));
   };
 

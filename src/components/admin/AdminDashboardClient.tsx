@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Input";
 import { Link } from "@/i18n/navigation";
+import { refreshPage } from "@/lib/refresh-page";
 import { createClient } from "@/lib/supabase/client";
 import { formatDate } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/hooks/useCarousel";
@@ -176,6 +177,8 @@ export function AdminDashboardClient({
     if (!confirm(t("confirm_delete_review"))) return;
     const { error } = await supabase.from("game_reviews").delete().eq("id", reviewId);
     if (error) { toast.error(error.message); return; }
+    const slug = reviews.find((r) => r.id === reviewId)?.games?.slug;
+    if (slug) refreshPage({ game: slug });
     setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     toast.success(t("toast_review_deleted"));
   };
@@ -210,6 +213,7 @@ export function AdminDashboardClient({
         .single();
       if (error) { toast.error(error.message); setProcessing(null); return; }
       setSpotlightGame(data);
+      refreshPage({ catalog: true });
       toast.success(t("toast_spotlight_set"));
     } else {
       toast.error(clearErr.message);
@@ -227,6 +231,7 @@ export function AdminDashboardClient({
     setProcessing(null);
     if (error) { toast.error(error.message); return; }
     setSpotlightGame(null);
+    refreshPage({ catalog: true });
     toast.success(t("toast_spotlight_removed"));
   };
 

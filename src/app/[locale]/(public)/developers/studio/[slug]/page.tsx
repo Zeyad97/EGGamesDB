@@ -10,7 +10,14 @@ import { SITE_URL, absoluteLocaleUrl, buildAlternates } from "@/lib/site";
 import { getStudioBySlug } from "@/lib/studios";
 import { STUDIO_LINK_KEYS, type StudioLinkKey } from "@/lib/validators/studio";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 604800;
+
+// None at build time: each studio page is saved on its first visit.
+export function generateStaticParams() {
+  return [];
+}
+
 type StudioPageProps = { params: Promise<{ locale: string; slug: string }> };
 
 const LINK_META: Record<StudioLinkKey, { Icon: LucideIcon; label: string }> = {

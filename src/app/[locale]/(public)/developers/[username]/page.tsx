@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AtSign, Code2, Globe } from "lucide-react";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { Link } from "@/i18n/navigation";
 import { Avatar } from "@/components/ui/Avatar";
 import { GameCard } from "@/components/games/GameCard";
@@ -10,7 +10,14 @@ import { formatDate, formatNumber } from "@/lib/utils";
 import type { Game, Profile } from "@/types";
 import { buildAlternates } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 604800;
+
+// None at build time: each profile is saved on its first visit.
+export function generateStaticParams() {
+  return [];
+}
+
 
 interface DeveloperPageProps {
   params: Promise<{ locale: string; username: string }>;
@@ -37,28 +44,32 @@ export default async function DeveloperPage({ params }: DeveloperPageProps) {
   let gameList: Game[] = [];
   try {
     const supabase = createPublicClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .select("*")
       .eq("username", username)
-      .single();
+      .maybeSingle();
+    if (error) throw error;
 
     profile = data;
 
     if (profile) {
       try {
-        const { data: games } = await supabase
+        const { data: games, error: gamesError } = await supabase
           .from("games")
           .select("*")
           .eq("developer_id", profile.id)
           .eq("status", "approved")
           .order("created_at", { ascending: false });
+        if (gamesError) throw gamesError;
         gameList = (games ?? []) as Game[];
-      } catch {
+      } catch (error) {
+        keepLastGoodPage(error);
         // Games list is non-critical: render the profile without it.
       }
     }
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     profile = null;
   }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshGame } from "@/lib/revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,12 +41,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .from("games")
     .update({ status, rejection_reason: status === "rejected" ? reason : null, reviewed_at: new Date().toISOString() })
     .eq("id", id)
-    .select("id, title, slug, status, developer_id")
+    .select("id, title, slug, status, developer_id, developer_name")
     .single();
   if (error || !game) {
     console.error("Game review failed", error);
     return NextResponse.json({ error: "Could not update the game. Try again." }, { status: 500 });
   }
+
+  refreshGame(game);
 
   // Email only when the status actually changed and an account owns the game.
   let email: SendResult | null = null;

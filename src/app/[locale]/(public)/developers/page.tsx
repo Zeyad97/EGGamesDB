@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { getTranslations } from "next-intl/server";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { Link } from "@/i18n/navigation";
 import { StudioLogo } from "@/components/studios/StudioLogo";
 import Image from "next/image";
@@ -8,7 +8,8 @@ import { buildAlternates } from "@/lib/site";
 import { getStudioCatalog, type StudioEntry } from "@/lib/studios";
 import type { Game, GamePlatform, Profile } from "@/types";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 21600;
 
 interface DevelopersPageProps { params: Promise<{ locale: string }> }
 type Contributor = Profile & { games: Game[] };
@@ -27,9 +28,11 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
 
   let profiles: Profile[] = [];
   try {
-    const { data } = await createPublicClient().from("profiles").select("*").eq("role", "contributor");
+    const { data, error } = await createPublicClient().from("profiles").select("*").eq("role", "contributor");
+    if (error) throw error;
     profiles = (data ?? []) as Profile[];
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     profiles = [];
   }
 
@@ -76,7 +79,7 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
     const displayName = locale === "ar" && studio.name_ar ? studio.name_ar : studio.name;
     const meta = [studio.city, studio.founded_year ? t("founded", { year: studio.founded_year }) : null].filter(Boolean).join(" · ");
     const profile = studioProfile.get(studio.slug);
-    return <li key={studio.slug}><Link href={`/developers/studio/${studio.slug}`} className="group flex h-full flex-col border border-eg-border bg-eg-card p-3 transition-colors hover:border-eg-border-strong">
+    return <li key={studio.slug}><Link prefetch={false} href={`/developers/studio/${studio.slug}`} className="group flex h-full flex-col border border-eg-border bg-eg-card p-3 transition-colors hover:border-eg-border-strong">
       <div className="flex items-start gap-3">
         <StudioLogo name={studio.name} logoUrl={studio.logo_url} className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" sizes="80px" />
         <div className="min-w-0 flex-1 pt-0.5">
@@ -93,7 +96,7 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
   // Accounts without a studio page get the same card as a studio.
   const contributorCard = (contributor: Contributor) => {
     const name = contributor.display_name || contributor.username;
-    return <li key={contributor.id}><Link href={`/developers/${contributor.username}`} className="group flex h-full flex-col border border-eg-border bg-eg-card p-3 transition-colors hover:border-eg-border-strong">
+    return <li key={contributor.id}><Link prefetch={false} href={`/developers/${contributor.username}`} className="group flex h-full flex-col border border-eg-border bg-eg-card p-3 transition-colors hover:border-eg-border-strong">
       <div className="flex items-start gap-3">
         <StudioLogo name={name} logoUrl={contributor.avatar_url} className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" sizes="80px" />
         <div className="min-w-0 flex-1 pt-0.5">

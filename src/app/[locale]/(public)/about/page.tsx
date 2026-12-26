@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { buildAlternates } from "@/lib/site";
 import { getTranslations } from "next-intl/server";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { DEMO_GAMES } from "@/lib/demo-games";
 import { AboutExperience } from "@/components/about/AboutExperience";
+
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 86400;
 
 interface AboutPageProps {
   params: Promise<{ locale: string }>;
@@ -84,7 +87,8 @@ async function getCatalogFacts() {
       studios: studios.size,
       images: images.length > 0 ? images : fallbackImages,
     };
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     const studios = new Set(DEMO_GAMES.map((game) => game.developer_name.trim()).filter(Boolean));
     return {
       games: DEMO_GAMES.length,

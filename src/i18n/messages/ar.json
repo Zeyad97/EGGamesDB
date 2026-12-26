@@ -138,6 +138,8 @@
     "filter_genre": "النوع",
     "filter_tag": "الوسم",
     "sort_by": "ترتيب حسب",
+    "not_found_title": "اللعبة غير موجودة",
+    "not_found_text": "اللعبة دي مش متاحة، أو لسه قيد المراجعة.",
     "sort_newest": "الأحدث",
     "sort_rating": "الأعلى تقييماً",
     "sort_popular": "الأكثر مشاهدةً",

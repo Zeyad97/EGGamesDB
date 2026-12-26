@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshCatalog, refreshStudio } from "@/lib/revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,6 +41,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .select("*")
     .single();
   if (error || !studio) return NextResponse.json({ error: error?.message ?? "Unable to update studio" }, { status: 500 });
+
+  refreshStudio(studio.slug);
+  refreshCatalog();
 
   // Email only on the transition to approved, and only when a real account owns the page.
   let email: SendResult | null = null;

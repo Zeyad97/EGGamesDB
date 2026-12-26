@@ -1,13 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { GameCard } from "./GameCard";
 import { cn } from "@/lib/utils";
 import type { Game, GameFilters } from "@/types";
 
 interface GamesGridProps {
+  /** The catalog address, e.g. "/mobile". */
+  basePath: string;
   games: Game[];
   locale: string;
   totalCount: number;
@@ -30,6 +32,7 @@ function pageClasses(isActive: boolean, isDisabled = false) {
 
 /** Catalog results: dense rows, then filter-preserving pagination. */
 export function GamesGrid({
+  basePath,
   games,
   locale,
   totalCount,
@@ -39,7 +42,6 @@ export function GamesGrid({
   emptyMessage,
 }: GamesGridProps) {
   const t = useTranslations("games");
-  const pathname = usePathname();
 
   if (!games.length) {
     const filtered = Boolean(filters.search || filters.genre || filters.tag);
@@ -71,8 +73,9 @@ export function GamesGrid({
     if (filters.genre) params.set("genre", filters.genre);
     if (filters.tag) params.set("tag", filters.tag);
     if (filters.sortBy && filters.sortBy !== "created_at") params.set("sort", filters.sortBy);
-    params.set("page", String(page));
-    return `${pathname}?${params.toString()}`;
+    if (page > 1) params.set("page", String(page));
+    const query = params.toString();
+    return query ? `${basePath}?${query}` : basePath;
   };
 
   return (
@@ -86,6 +89,7 @@ export function GamesGrid({
       {totalPages > 1 && (
         <nav aria-label="Pagination" className="mt-6 flex flex-wrap items-center justify-center gap-1">
           <Link
+            prefetch={false}
             href={pageHref(Math.max(1, currentPage - 1))}
             aria-disabled={currentPage === 1}
             className={pageClasses(false, currentPage === 1)}
@@ -97,7 +101,8 @@ export function GamesGrid({
           {pageNumbers.map((page) => (
             <Link
               key={page}
-              href={pageHref(page)}
+              prefetch={false}
+            href={pageHref(page)}
               aria-current={page === currentPage ? "page" : undefined}
               className={pageClasses(page === currentPage)}
             >
@@ -106,6 +111,7 @@ export function GamesGrid({
           ))}
 
           <Link
+            prefetch={false}
             href={pageHref(Math.min(totalPages, currentPage + 1))}
             aria-disabled={currentPage === totalPages}
             className={pageClasses(false, currentPage === totalPages)}

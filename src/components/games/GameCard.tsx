@@ -29,6 +29,8 @@ function localized(game: Game, locale: string) {
 }
 
 /**
+ * Links are not prefetched: a catalog would download every listed game page.
+ *
  * Dense, image-led game entries. Variants:
  * - `list`    Steam-search style row (catalog, trending lists)
  * - `capsule` shelf capsule (horizontal shelves)
@@ -44,6 +46,7 @@ export function GameCard({ game, locale = "en", variant = "default", className }
   if (variant === "list") {
     return (
       <Link
+        prefetch={false}
         href={`/games/${game.slug}`}
         className={cn(
           "group flex min-w-0 gap-3 border border-transparent px-2.5 py-2 transition-colors hover:border-eg-border hover:bg-eg-surface",
@@ -91,6 +94,7 @@ export function GameCard({ game, locale = "en", variant = "default", className }
   if (variant === "capsule") {
     return (
       <Link
+        prefetch={false}
         href={`/games/${game.slug}`}
         className={cn(
           "group w-[200px] shrink-0 sm:w-[230px]",
@@ -126,6 +130,7 @@ export function GameCard({ game, locale = "en", variant = "default", className }
   if (variant === "compact") {
     return (
       <Link
+        prefetch={false}
         href={`/games/${game.slug}`}
         className={cn(
           "group flex items-center gap-3 border border-transparent bg-eg-card px-2 py-1.5 transition-colors hover:border-eg-border hover:bg-eg-surface",
@@ -154,7 +159,8 @@ export function GameCard({ game, locale = "en", variant = "default", className }
 
   return (
     <Link
-      href={`/games/${game.slug}`}
+      prefetch={false}
+        href={`/games/${game.slug}`}
       className={cn("group block border border-eg-border bg-eg-card transition-colors hover:border-eg-border-strong", className)}
     >
       <div className="relative aspect-[460/215] overflow-hidden bg-eg-surface">

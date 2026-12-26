@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshGame } from "@/lib/revalidate";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -21,12 +22,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
-  const { data, error } = await createAdminClient().from("games").delete().eq("id", id).select("id, title").maybeSingle();
+  const { data, error } = await createAdminClient().from("games").delete().eq("id", id).select("id, title, slug, developer_name").maybeSingle();
   if (error) {
     console.error("Game delete failed", error.code, error.message);
     return NextResponse.json({ error: "Could not delete the game. Try again." }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: "Game not found" }, { status: 404 });
+  refreshGame(data);
   console.info("Game deleted by super admin", { gameId: data.id, actor: auth.actor.id });
   return NextResponse.json({ deleted: data.id });
 }

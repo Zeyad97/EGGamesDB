@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { HeroSection } from "@/components/home/HeroSection";
 import { FeaturedGames } from "@/components/home/FeaturedGames";
 import { LatestGames } from "@/components/home/LatestGames";
@@ -10,6 +10,9 @@ import type { Game } from "@/types";
 import { buildAlternates, jsonLd, siteSchemas } from "@/lib/site";
 import { orderByNewestApproved, pickFeatured } from "@/lib/featured";
 import { studioSlugFor } from "@/lib/studios";
+
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 21600;
 
 interface HomeProps {
   params: Promise<{ locale: string }>;
@@ -33,7 +36,7 @@ export default async function HomePage({ params }: HomeProps) {
 
   try {
     const supabase = createPublicClient();
-    const [{ data: spotlight }, { data: topRated }, { data: latest }] = await Promise.all([
+    const [{ data: spotlight }, { data: topRated }, { data: latest, error }] = await Promise.all([
       supabase
         .from("games")
         .select("*, profiles!games_developer_id_fkey(*)")
@@ -62,6 +65,7 @@ export default async function HomePage({ params }: HomeProps) {
       ).limit(8),
     ]);
 
+    if (error) throw error;
     topRatedGames = (topRated ?? []) as Game[];
     latestGames = (latest ?? []) as Game[];
     // The newest approved game is the main event; an admin spotlight only
@@ -73,7 +77,8 @@ export default async function HomePage({ params }: HomeProps) {
     if (!spotlightGame && topRatedGames.length === 0 && latestGames.length === 0) {
       usingDemo = true;
     }
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     // Supabase unreachable: show the static demo catalog instead of an error.
     usingDemo = true;
   }

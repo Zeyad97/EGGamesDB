@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { CheckCircle, Clock, ExternalLink, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
+import { refreshPage } from "@/lib/refresh-page";
 import { createClient } from "@/lib/supabase/client";
 import { slugify } from "@/lib/utils";
 import { StudioFormFields, studioFormErrors, type StudioFormErrors } from "@/components/studios/StudioFormFields";
@@ -84,6 +85,7 @@ export function StudioPageEditor({ ownerId, defaultName, initialStudio, availabl
     }
     const saved = data as StudioRow;
     setStudio(saved);
+    if (saved.status === "approved") refreshPage({ studio: saved.slug });
     setForm(studioToForm(saved));
     toast.success(saved.status === "approved" ? t("saved_live") : t("saved_pending"));
   };

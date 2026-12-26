@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { DEMO_GAMES } from "@/lib/demo-games";
 import { LandingExperience, type LandingGame } from "@/components/home/LandingExperience";
 import type { Game } from "@/types";
 import { buildAlternates, jsonLd, siteSchemas } from "@/lib/site";
 import { orderByNewestApproved } from "@/lib/featured";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 21600;
 
 interface LandingPageProps {
   params: Promise<{ locale: string }>;
@@ -63,7 +64,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
     if (error) throw error;
     games = (data ?? []) as Game[];
     if (games.length === 0) usingDemo = true;
-  } catch {
+  } catch (error) {
+    keepLastGoodPage(error);
     usingDemo = true;
   }
 

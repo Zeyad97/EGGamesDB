@@ -1,15 +1,36 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { slugify } from "@/lib/utils";
-import { headers } from "next/headers";
-import { createClient, createPublicClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { GameDetailClient } from "@/components/games/GameDetailClient";
 import { DEMO_GAMES, findDemoGame } from "@/lib/demo-games";
 import type { Game, GameReview } from "@/types";
 import { buildAlternates, SITE_URL } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
+export const revalidate = 604800;
+
+// None at build time: each game page is saved on its first visit.
+export function generateStaticParams() {
+  return [];
+}
+
+/** The approved game, shared by the metadata and the page. */
+const getGame = cache(async (slug: string): Promise<Game | null> => {
+  try {
+    const { data, error } = await createPublicClient()
+      .from("games")
+      .select("*, profiles!games_developer_id_fkey(*)")
+      .eq("slug", slug)
+      .eq("status", "approved")
+      .maybeSingle();
+    if (error) throw error;
+    return (data as Game | null) ?? null;
+  } catch (error) {
+    keepLastGoodPage(error);
+    return null;
+  }
+});
 
 interface GamePageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -17,33 +38,22 @@ interface GamePageProps {
 
 export async function generateMetadata({ params }: GamePageProps) {
   const { slug, locale } = await params;
-  try {
-    const supabase = createPublicClient();
-    const { data: game } = await supabase
-      .from("games")
-      .select("title, title_ar, short_description, short_description_ar, header_image")
-      .eq("slug", slug)
-      .eq("status", "approved")
-      .single();
-
-    if (game) {
-      const title = locale === "ar" && game.title_ar ? game.title_ar : game.title;
-      const description = locale === "ar" && game.short_description_ar ? game.short_description_ar : game.short_description;
-      const image = game.header_image ? [{ url: game.header_image, alt: title }] : [];
-      return {
-        title,
-        description,
-        alternates: buildAlternates(locale, `/games/${slug}`),
-        openGraph: { title, description, images: image },
-        twitter: { card: "summary_large_image", title, description, images: image.map((item) => item.url) },
-      };
-    }
-  } catch {
-    // Fall through to the demo lookup below.
+  const game = await getGame(slug);
+  if (game) {
+    const title = locale === "ar" && game.title_ar ? game.title_ar : game.title;
+    const description = locale === "ar" && game.short_description_ar ? game.short_description_ar : game.short_description;
+    const image = game.header_image ? [{ url: game.header_image, alt: title }] : [];
+    return {
+      title,
+      description,
+      alternates: buildAlternates(locale, `/games/${slug}`),
+      openGraph: { title, description, images: image },
+      twitter: { card: "summary_large_image", title, description, images: image.map((item) => item.url) },
+    };
   }
 
   const demo = findDemoGame(slug);
-  // Not public: a 404, or an owner/admin preview of a game under review. Never index it.
+  // Not public: a 404 (owners and admins are sent to /preview by not-found.tsx). Never index it.
   if (!demo) return { robots: { index: false, follow: false } };
   const title = locale === "ar" && demo.title_ar ? demo.title_ar : demo.title;
   const description = locale === "ar" && demo.short_description_ar ? demo.short_description_ar : demo.short_description;
@@ -62,29 +72,7 @@ export default async function GamePage({ params }: GamePageProps) {
   const { slug, locale } = await params;
 
   // Real rows always win: query Supabase first.
-  let game: Game | null = null;
-  let supabase: ReturnType<typeof createPublicClient> | null = null;
-  try {
-    supabase = createPublicClient();
-    const { data } = await supabase
-      .from("games")
-      .select("*, profiles!games_developer_id_fkey(*)")
-      .eq("slug", slug)
-      .eq("status", "approved")
-      .single();
-    game = (data as Game | null) ?? null;
-  } catch {
-    game = null;
-  }
-
-  if (!game) {
-    // Not approved: the owner and admins see a preview (RLS returns the row
-    // only to them, through their session). Everyone else gets the 404 below.
-    const preview = await ownerPreview(slug);
-    if (preview) {
-      return <GameDetailClient game={preview} reviews={[]} relatedGames={[]} locale={locale} />;
-    }
-  }
+  const game = await getGame(slug);
 
   if (!game) {
     // Demo fallback: render the static listing with the other demos as
@@ -102,7 +90,7 @@ export default async function GamePage({ params }: GamePageProps) {
     );
   }
 
-  if (!supabase) notFound();
+  const supabase = createPublicClient();
 
   let reviews: GameReview[] = [];
   let relatedGames: Partial<Game>[] = [];
@@ -137,32 +125,6 @@ export default async function GamePage({ params }: GamePageProps) {
     studioSlug = (studioRow as { slug: string } | null)?.slug ?? (game.status === "approved" ? slugify(game.developer_name) || null : null);
   } catch {
     // Reviews/related are non-critical: render the game without them.
-  }
-
-  // Increment view count server-side (fire-and-forget, never blocks render).
-  // Anonymous visitors cannot call increment_view_count, so the service role
-  // counts the view after a per-IP rate-limit check (1 per game per 15 min).
-  // Demo games return early above and are never counted.
-  try {
-    const headerList = await headers();
-    enforceRateLimit(headerList, `view:${game.id}`, 1, 900).then(
-      (allowed) => {
-        if (!allowed) return;
-        try {
-          createAdminClient()
-            .rpc("increment_view_count_server", { game_id: game.id })
-            .then(
-              () => {},
-              () => {}
-            );
-        } catch {
-          // View counting must never break the page.
-        }
-      },
-      () => {}
-    );
-  } catch {
-    // View counting must never break the page.
   }
 
   const localizedName = locale === "ar" && game.title_ar ? game.title_ar : game.title;
@@ -215,22 +177,4 @@ export default async function GamePage({ params }: GamePageProps) {
       <GameDetailClient game={game as Game} reviews={reviews ?? []} relatedGames={relatedGames} locale={locale} studioSlug={studioSlug} />
     </>
   );
-}
-
-/** The signed-in owner's (or an admin's) game that is not approved yet, or null. */
-async function ownerPreview(slug: string): Promise<Game | null> {
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
-    const { data } = await supabase
-      .from("games")
-      .select("*")
-      .eq("slug", slug)
-      .neq("status", "approved")
-      .maybeSingle();
-    return (data as Game | null) ?? null;
-  } catch {
-    return null;
-  }
 }

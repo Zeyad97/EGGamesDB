@@ -7,6 +7,16 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 const configured = SUPABASE_URL.startsWith("https://") && SUPABASE_ANON_KEY.length > 20;
 
+/**
+ * For the catch of a public page read. Public pages are saved and reused, so a
+ * failed read must not be saved as an empty, demo or 404 page: throwing makes
+ * Next.js keep serving the last good copy and try again. Without Supabase
+ * settings (a fresh checkout) it does nothing and the page shows demo data.
+ */
+export function keepLastGoodPage(error: unknown): void {
+  if (configured) throw error instanceof Error ? error : new Error(`Catalog read failed: ${JSON.stringify(error)}`);
+}
+
 export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(
@@ -85,7 +95,9 @@ export function createPublicClient() {
   }
   const client = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: fetchWithPublicTimeout },
+    // Next.js keeps the answers of these reads, also across builds. The build id is
+    // part of its key, so a new deployment always starts from fresh data.
+    global: { fetch: fetchWithPublicTimeout, headers: { "x-catalog-build": process.env.CATALOG_BUILD ?? "" } },
   });
   // supabase-js does not forward a retry flag to its PostgREST client, so set
   // the documented PostgrestClient retry option directly. Every from()/rpc()

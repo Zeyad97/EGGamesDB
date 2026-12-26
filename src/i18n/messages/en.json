@@ -138,6 +138,8 @@
     "filter_genre": "Genre",
     "filter_tag": "Tag",
     "sort_by": "Sort by",
+    "not_found_title": "Game not found",
+    "not_found_text": "This game is not listed, or it is still being reviewed.",
     "sort_newest": "Newest",
     "sort_rating": "Top Rated",
     "sort_popular": "Most Viewed",
