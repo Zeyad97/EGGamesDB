@@ -12,6 +12,7 @@ import { FeatureVideo, isPlayableVideo } from "@/components/games/FeatureVideo";
 import { cn } from "@/lib/utils";
 import { useAutoAdvance, usePrefersReducedMotion } from "@/lib/hooks/useCarousel";
 import type { Game, Video } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface HeroSectionProps {
   game: Game;
@@ -265,12 +266,12 @@ export function HeroSection({ game, locale, studioSlug }: HeroSectionProps) {
             {(game.genres.length > 0 || game.tags.length > 0) && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {game.genres.slice(0, 3).map((genre) => (
-                  <Link key={genre} href={`/games?genre=${encodeURIComponent(genre)}`} className="inline-flex min-h-10 min-w-10 items-center sm:min-h-0 sm:min-w-0">
+                  <Link key={genre} href={catalogHref("/games", { genre: genre })} className="inline-flex min-h-10 min-w-10 items-center sm:min-h-0 sm:min-w-0">
                     <Badge variant="outline">{genre}</Badge>
                   </Link>
                 ))}
                 {game.tags.slice(0, 3).map((tag) => (
-                  <Link key={tag} href={`/games?tag=${encodeURIComponent(tag)}`} className="inline-flex min-h-10 min-w-10 items-center sm:min-h-0 sm:min-w-0">
+                  <Link key={tag} href={catalogHref("/games", { tag: tag })} className="inline-flex min-h-10 min-w-10 items-center sm:min-h-0 sm:min-w-0">
                     <Badge>{tag}</Badge>
                   </Link>
                 ))}

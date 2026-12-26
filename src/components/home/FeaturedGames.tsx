@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { GameCard } from "@/components/games/GameCard";
 import type { Game } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface FeaturedGamesProps {
   games: Game[];
@@ -20,7 +21,7 @@ export function FeaturedGames({ games, locale }: FeaturedGamesProps) {
             {t("top_rated")}
           </h2>
           <Link
-            href="/games?sort=average_rating"
+            href={catalogHref("/games", { sortBy: "average_rating" })}
             className="inline-flex min-h-10 items-center text-xs text-eg-blue transition-colors hover:text-white sm:min-h-0"
           >
             {t("view_all")}

@@ -22,6 +22,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveAccountType } from "@/lib/account";
 import { useAuthStore } from "@/store/auth";
 import { cn } from "@/lib/utils";
+import { catalogHref } from "@/lib/catalog-href";
 
 /**
  * Compact two-tier desktop-store shell:
@@ -77,9 +78,9 @@ export function Navbar({ locale }: { locale: string }) {
 
   const discoverLinks = [
     { href: "/store", label: t("featured") },
-    { href: "/games?sort=release_date", label: t("new_releases") },
-    { href: "/games?sort=average_rating", label: t("top_rated") },
-    { href: "/games?sort=view_count", label: t("most_viewed") },
+    { href: catalogHref("/games", { sortBy: "release_date" }), label: t("new_releases") },
+    { href: catalogHref("/games", { sortBy: "average_rating" }), label: t("top_rated") },
+    { href: catalogHref("/games", { sortBy: "view_count" }), label: t("most_viewed") },
     { href: "/games", label: t("browse_all") },
     { href: "/itch", label: t("itch") },
     { href: "/mobile", label: t("mobile") },

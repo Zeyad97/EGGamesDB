@@ -37,6 +37,7 @@ import { refreshPage } from "@/lib/refresh-page";
 import { useAuthStore } from "@/store/auth";
 import { formatDate, formatNumber } from "@/lib/utils";
 import type { Game, GameReview, Profile } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface GameDetailClientProps {
   game: Game;
@@ -124,7 +125,7 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
             <>
               <span aria-hidden="true">/</span>
               <Link
-                href={`${catalogPath}?genre=${encodeURIComponent(game.genres?.[0])}`}
+                href={catalogHref(catalogPath, { genre: game.genres?.[0] })}
                 className="transition-colors hover:text-eg-blue"
               >
                 {genreLabel(game.genres?.[0])}
@@ -203,12 +204,12 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
                   <p className="mb-1.5 text-[11px] text-eg-muted">{t("tags")}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {game.genres.map((genre) => (
-                      <Link key={genre} href={`${catalogPath}?genre=${encodeURIComponent(genre)}`}>
+                      <Link key={genre} href={catalogHref(catalogPath, { genre: genre })}>
                         <Badge variant="outline">{genreLabel(genre)}</Badge>
                       </Link>
                     ))}
                     {game.tags.slice(0, 8).map((tag) => (
-                      <Link key={tag} href={`${catalogPath}?tag=${encodeURIComponent(tag)}`}>
+                      <Link key={tag} href={catalogHref(catalogPath, { tag: tag })}>
                         <Badge>{tag}</Badge>
                       </Link>
                     ))}
@@ -392,7 +393,7 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
                   {game.genres.map((genre) => (
                     <li key={genre}>
                       <Link
-                        href={`${catalogPath}?genre=${encodeURIComponent(genre)}`}
+                        href={catalogHref(catalogPath, { genre: genre })}
                         className="text-xs text-eg-text-sub transition-colors hover:text-eg-blue"
                       >
                         {genreLabel(genre)}

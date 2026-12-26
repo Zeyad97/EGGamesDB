@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { GameCard } from "./GameCard";
 import { cn } from "@/lib/utils";
 import type { Game, GameFilters } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface GamesGridProps {
   /** The catalog address, e.g. "/mobile". */
@@ -67,16 +68,7 @@ export function GamesGrid({
     (_, index) => windowStart + index
   );
 
-  const pageHref = (page: number) => {
-    const params = new URLSearchParams();
-    if (filters.search) params.set("search", filters.search);
-    if (filters.genre) params.set("genre", filters.genre);
-    if (filters.tag) params.set("tag", filters.tag);
-    if (filters.sortBy && filters.sortBy !== "created_at") params.set("sort", filters.sortBy);
-    if (page > 1) params.set("page", String(page));
-    const query = params.toString();
-    return query ? `${basePath}?${query}` : basePath;
-  };
+  const pageHref = (page: number) => catalogHref(basePath, { ...filters, page });
 
   return (
     <div>

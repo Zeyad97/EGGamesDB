@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { CATALOG_GENRES } from "@/components/games/genres";
 import { cn } from "@/lib/utils";
 import type { GameFilters } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface GameFiltersBarProps {
   /** The catalog address, e.g. "/mobile". */
@@ -38,15 +39,7 @@ export function GameFiltersBar({ basePath, currentFilters, totalCount, locale }:
   };
 
   const hrefFor = (changes: Partial<GameFilters>) => {
-    const merged = { ...currentFilters, ...changes };
-    const params = new URLSearchParams();
-    if (merged.search) params.set("search", merged.search);
-    if (merged.genre) params.set("genre", merged.genre);
-    if (merged.tag) params.set("tag", merged.tag);
-    if (merged.sortBy && merged.sortBy !== "created_at") params.set("sort", merged.sortBy);
-    if (merged.page && merged.page > 1) params.set("page", String(merged.page));
-    const query = params.toString();
-    return query ? `${basePath}?${query}` : basePath;
+    return catalogHref(basePath, { ...currentFilters, ...changes });
   };
 
   const update = (changes: Partial<GameFilters>) => {

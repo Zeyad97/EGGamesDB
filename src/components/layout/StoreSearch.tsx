@@ -8,6 +8,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { GamePrice } from "@/components/games/GamePrice";
 import { cn } from "@/lib/utils";
 import type { SearchSuggestion } from "@/app/api/search/route";
+import { catalogHref } from "@/lib/catalog-href";
 
 const DEBOUNCE_MS = 150;
 const LISTBOX_SUFFIX = "store-search-listbox";
@@ -100,7 +101,7 @@ export function StoreSearch({
     setOpen(false);
     setActiveIndex(-1);
     onNavigate?.();
-    router.push(trimmed ? `/games?search=${encodeURIComponent(trimmed)}` : "/games");
+    router.push(catalogHref("/games", { search: trimmed }));
   };
 
   const showDropdown = open && trimmed.length > 0;

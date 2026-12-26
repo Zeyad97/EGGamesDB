@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { GameCard } from "@/components/games/GameCard";
 import { CATALOG_GENRES } from "@/components/games/genres";
 import type { Game } from "@/types";
+import { catalogHref } from "@/lib/catalog-href";
 
 interface LatestGamesProps {
   games: Game[];
@@ -30,7 +31,7 @@ export function LatestGames({ games, locale }: LatestGamesProps) {
               {t("new_trending")}
             </h2>
             <Link
-              href="/games?sort=release_date"
+              href={catalogHref("/games", { sortBy: "release_date" })}
               className="inline-flex min-h-10 items-center text-xs text-eg-blue transition-colors hover:text-white sm:min-h-0"
             >
               {t("view_all")}
@@ -54,7 +55,7 @@ export function LatestGames({ games, locale }: LatestGamesProps) {
             {CATALOG_GENRES.map((genre) => (
               <li key={genre}>
                 <Link
-                  href={`/games?genre=${encodeURIComponent(genre)}`}
+                  href={catalogHref("/games", { genre: genre })}
                   className="inline-flex min-h-10 items-center border-s border-eg-border ps-2 text-xs text-eg-text-sub transition-colors hover:border-eg-blue hover:text-white sm:min-h-0"
                 >
                   {genreLabel(genre)}
