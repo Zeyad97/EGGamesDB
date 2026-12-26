@@ -86,7 +86,7 @@ export const config = {
   // language, and the pages that need a session or a nonce.
   // Keep the page list in step with PRIVATE_PAGES in next.config.ts.
   matcher: [
-    "/((?!_next|api|favicon|icon|apple-icon|public|(?:en|ar)(?:/|$)|.*\\..*).*)",
+    "/((?!_next|_vercel|api|favicon|icon|apple-icon|public|(?:en|ar)(?:/|$)|.*\\..*).*)",
     "/(en|ar)/(login|register|verify-email|forgot-password|reset-password|admin|submit|profile|dashboard|claim|preview)/:path*",
   ],
 };

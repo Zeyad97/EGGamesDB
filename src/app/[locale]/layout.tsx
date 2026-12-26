@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/site";
 import { Providers } from "@/components/layout/Providers";
+import { SiteAnalytics } from "@/components/layout/SiteAnalytics";
 import "../globals.css";
 
 export const viewport: Viewport = {
@@ -72,6 +73,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <Providers messages={messages} locale={locale}>
           {children}
         </Providers>
+        <SiteAnalytics />
       </body>
     </html>
   );
