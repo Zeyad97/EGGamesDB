@@ -5,7 +5,7 @@ import { DEMO_GAMES } from "@/lib/demo-games";
 import { slugify } from "@/lib/utils";
 import {
   STUDIO_LINK_KEYS,
-  studioKey,
+  studioMatchKey,
   type StudioLinks,
   type StudioRow,
 } from "@/lib/validators/studio";
@@ -111,8 +111,10 @@ export async function loadStudioCatalog({ demoFallback = true }: { demoFallback?
   const [games, { rows, tableReady }] = await Promise.all([loadApprovedGames(demoFallback), loadStudioRows()]);
 
   const studios = new Map<string, StudioEntry>();
-  for (const row of rows) {
-    studios.set(studioKey(row.name), {
+  // Oldest first: when two rows are spellings of one studio, the first one registered is shown.
+  for (const row of [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    if (studios.has(studioMatchKey(row.name))) continue;
+    studios.set(studioMatchKey(row.name), {
       id: row.id,
       slug: row.slug,
       name: row.name,
@@ -140,7 +142,7 @@ export async function loadStudioCatalog({ demoFallback = true }: { demoFallback?
   for (const game of games) {
     const name = game.developer_name?.trim();
     if (!name) continue;
-    const key = studioKey(name);
+    const key = studioMatchKey(name);
     let entry = studios.get(key);
     if (!entry) {
       const slug = slugify(name);
@@ -179,25 +181,23 @@ export async function getStudios(): Promise<StudioEntry[]> {
 
 export async function getStudioBySlug(slug: string): Promise<StudioEntry | undefined> {
   const normalized = slug.toLowerCase();
-  return (await getStudioCatalog()).studios.find((studio) => studio.slug === normalized);
+  const { studios } = await getStudioCatalog();
+  // The second match keeps addresses made from another spelling working (/2024-studios).
+  return studios.find((studio) => studio.slug === normalized) ?? studios.find((studio) => studioMatchKey(studio.name) === studioMatchKey(normalized));
 }
 
 /**
  * The studio page a game's developer name leads to: the registered studio
- * with that name (case-insensitive), or else the page built from the
+ * with that name (in any spelling), or else the page built from the
  * developer name of approved games. Null when neither exists.
  */
 export async function studioSlugFor(developerName: string | null | undefined, { approved = true }: { approved?: boolean } = {}): Promise<string | null> {
   const name = developerName?.trim();
   if (!name) return null;
   try {
-    const { data } = await createPublicClient()
-      .from("studios")
-      .select("slug")
-      .ilike("name", name.replace(/[\\%_]/g, (char) => `\\${char}`))
-      .limit(1)
-      .maybeSingle();
-    const slug = (data as { slug: string } | null)?.slug;
+    const { data } = await createPublicClient().from("studios").select("slug, name").order("created_at");
+    const key = studioMatchKey(name);
+    const slug = ((data ?? []) as { slug: string; name: string }[]).find((row) => studioMatchKey(row.name) === key)?.slug;
     if (slug) return slug;
   } catch {
     // Fall through to the game-derived page.

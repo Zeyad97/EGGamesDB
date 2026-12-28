@@ -45,6 +45,17 @@ export function studioKey(name: string): string {
   return name.trim().toLocaleLowerCase();
 }
 
+/**
+ * Looser key for public pages: stores spell one studio differently ("2024 Studios",
+ * "2024studios", "Gimzat Inc."), and it must be listed once. Ownership checks keep
+ * using the exact studioKey.
+ */
+export function studioMatchKey(name: string): string {
+  const key = studioKey(name);
+  const letters = (value: string) => value.replace(/[^\p{L}\p{N}]/gu, "");
+  return letters(key.replace(/[\s,-]+(inc|llc|ltd)\.?$/, "")) || letters(key) || key;
+}
+
 /** True when PostgREST reports that the studios table (migration 008) is not there yet. */
 export function isMissingStudiosTable(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;

@@ -79,16 +79,27 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
   const preview = !demo && game.status !== "approved";
   const readOnly = demo || preview;
 
-  // The page is saved, so the browser reports the view.
+  // The page is saved, so the browser reports the view and gets the current count back.
+  const [liveViews, setLiveViews] = useState<{ game: string; views: number } | null>(null);
   useEffect(() => {
     if (readOnly) return;
+    let active = true;
     void fetch("/api/views", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ game: game.id }),
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result: { views: number | null } | null) => {
+        if (active && typeof result?.views === "number") setLiveViews({ game: game.id, views: result.views });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [readOnly, game.id]);
+  const viewCount = liveViews?.game === game.id ? liveViews.views : game.view_count;
 
   const isOwner = Boolean(profile && game.developer_id === profile.id);
   const editHref = isOwner ? `/submit?edit=${encodeURIComponent(game.slug)}` : `/admin/games/${game.id}/edit`;
@@ -363,7 +374,7 @@ export function GameDetailClient({ game, reviews, relatedGames, locale, studioSl
                 <MetaRow
                   icon={<Eye size={12} aria-hidden="true" />}
                   label={t("views")}
-                  value={<span className="text-eg-text-sub">{formatNumber(game.view_count, locale)}</span>}
+                  value={<span className="text-eg-text-sub">{formatNumber(viewCount, locale)}</span>}
                 />
                 {!studioSlug && game.profiles?.website && (
                   <MetaRow

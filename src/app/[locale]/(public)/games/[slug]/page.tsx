@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { slugify } from "@/lib/utils";
+import { studioSlugFor } from "@/lib/studios";
 import { createPublicClient, keepLastGoodPage } from "@/lib/supabase/server";
 import { GameDetailClient } from "@/components/games/GameDetailClient";
 import { DEMO_GAMES, findDemoGame } from "@/lib/demo-games";
@@ -96,7 +96,7 @@ export default async function GamePage({ params }: GamePageProps) {
   let relatedGames: Partial<Game>[] = [];
   let studioSlug: string | null = null;
   try {
-    const [{ data: reviewRows }, { data: relatedRows }, { data: studioRow }] = await Promise.all([
+    const [{ data: reviewRows }, { data: relatedRows }, matchedStudioSlug] = await Promise.all([
       supabase
         .from("game_reviews")
         .select("*, profiles(username, display_name, avatar_url)")
@@ -111,18 +111,11 @@ export default async function GamePage({ params }: GamePageProps) {
         .eq("platform", game.platform ?? "steam")
         .neq("slug", slug)
         .limit(6),
-      // Games link to studios by name (case-insensitive); public reads see approved studios only.
-      supabase
-        .from("studios")
-        .select("slug")
-        .ilike("name", game.developer_name.replace(/[\\%_]/g, (char) => `\\${char}`))
-        .limit(1)
-        .maybeSingle(),
+      studioSlugFor(game.developer_name, { approved: game.status === "approved" }),
     ]);
     reviews = (reviewRows ?? []) as GameReview[];
     relatedGames = (relatedRows ?? []) as Partial<Game>[];
-    // No registered studio: approved games still have a studio page built from the developer name.
-    studioSlug = (studioRow as { slug: string } | null)?.slug ?? (game.status === "approved" ? slugify(game.developer_name) || null : null);
+    studioSlug = matchedStudioSlug;
   } catch {
     // Reviews/related are non-critical: render the game without them.
   }

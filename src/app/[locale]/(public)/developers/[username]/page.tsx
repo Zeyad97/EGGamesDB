@@ -11,7 +11,7 @@ import type { Game, Profile } from "@/types";
 import { buildAlternates } from "@/lib/site";
 
 // Saved page: refreshed by src/lib/revalidate.ts when something changes, and at least this often.
-export const revalidate = 604800;
+export const revalidate = 86400;
 
 // None at build time: each profile is saved on its first visit.
 export function generateStaticParams() {

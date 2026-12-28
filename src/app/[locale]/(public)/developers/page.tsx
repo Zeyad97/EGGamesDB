@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { StudioLogo } from "@/components/studios/StudioLogo";
 import Image from "next/image";
 import { buildAlternates } from "@/lib/site";
+import { studioMatchKey } from "@/lib/validators/studio";
 import { getStudioCatalog, type StudioEntry } from "@/lib/studios";
 import type { Game, GamePlatform, Profile } from "@/types";
 
@@ -38,14 +39,14 @@ export default async function DevelopersPage({ params }: DevelopersPageProps) {
 
   // Contributor profiles whose display name matches a studio are shown as a badge on
   // that studio card. Other contributors get their own card. Admins never appear here.
-  const studioByName = new Map<string, StudioEntry>(catalog.studios.map((studio) => [studio.name.trim().toLocaleLowerCase(), studio]));
+  const studioByName = new Map<string, StudioEntry>(catalog.studios.map((studio) => [studioMatchKey(studio.name), studio]));
   const studioProfile = new Map<string, Profile>();
   const contributors: Contributor[] = profiles.flatMap((profile) => {
     const games = approvedGames.filter((game) => game.developer_id === profile.id);
     if (!games.length) return [];
     // Matches by the account's name, or by the developer name on its games.
     const names = [profile.display_name, ...games.map((game) => game.developer_name)];
-    const matchingStudio = names.map((name) => studioByName.get((name || "").trim().toLocaleLowerCase())).find(Boolean);
+    const matchingStudio = names.map((name) => studioByName.get(studioMatchKey(name || ""))).find(Boolean);
     if (matchingStudio) {
       studioProfile.set(matchingStudio.slug, profile);
       return [];
